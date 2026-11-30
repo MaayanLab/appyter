@@ -149,7 +149,23 @@ class MapperFileSystem(MountableAbstractFileSystem, AbstractFileSystem):
       fs, fs_path, _ = self._pathmap(path)
       local_path = mktemp()
       logger.debug(f"materializing {path} to {local_path}")
-      fs.get_file(fs_path, local_path)
+      import os
+      try:
+        if self._is_http(path) and getattr(fs, 'async_impl', False):
+          import aiohttp
+          from fsspec.asyn import sync
+          # aiohttp's default 5 minute total timeout would abort large or slow downloads,
+          #  so we only time out when the connection stalls. (fsspec's sync wrapper would
+          #  consume a `timeout` argument itself, so we call the coroutine directly)
+          timeout = aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=300)
+          async def get_file():
+            return await fs._get_file(fs_path, local_path, timeout=timeout)
+          sync(fs.loop, get_file)
+        else:
+          fs.get_file(fs_path, local_path)
+      except BaseException:
+        if os.path.exists(local_path): os.unlink(local_path)
+        raise
       self._materialized[path] = local_path
     return self._materialized[path]
 

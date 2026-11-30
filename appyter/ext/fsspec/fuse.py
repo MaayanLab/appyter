@@ -7,7 +7,8 @@ logger = logging.getLogger(__name__)
 def _fuser_class():
   ''' fsspec's FUSEr treats any open without O_WRONLY as a read-only open, so
   files opened for reading and writing (e.g. python's `open(f, 'w+b')`, used by PIL)
-  can't be written once they exist. It also truncates the stored file without
+  can't be written once they exist, and newly created files can't be read back
+  while they're open (as HDF5 does). It also truncates the stored file without
   truncating handles which are already open on it, which the kernel relies on
   when it sends O_TRUNC as a separate truncate after the open.
   '''
@@ -22,9 +23,24 @@ def _fuser_class():
     def _fn(self, path):
       return ''.join([self.root, path.lstrip('/')])
 
-    def create(self, path, flags, fi=None):
-      fh = super().create(path, flags, fi)
-      self._writers[fh] = self._fn(path)
+    def _open_writable(self, fn, readable=True):
+      # files opened O_RDWR (e.g. by HDF5) get read back while they're being written
+      if readable:
+        try:
+          return self.fs.open(fn, 'wb+')
+        except (ValueError, NotImplementedError, io.UnsupportedOperation, PermissionError):
+          pass
+      return self.fs.open(fn, 'wb')
+
+    def create(self, path, mode, fi=None):
+      # fusepy doesn't give us the open flags here, so we assume the file may be read back
+      logger.debug(f"create {path} {oct(mode)}")
+      fn = self._fn(path)
+      self.fs.touch(fn) # OS will want to get attributes immediately
+      fh = self.counter
+      self.cache[fh] = self._open_writable(fn)
+      self.counter += 1
+      self._writers[fh] = fn
       return fh
 
     def open(self, path, flags):
@@ -36,7 +52,7 @@ def _fuser_class():
       elif flags & os.O_APPEND:
         f = self.fs.open(fn, 'ab')
       elif flags & os.O_TRUNC:
-        f = self.fs.open(fn, 'wb')
+        f = self._open_writable(fn, access == os.O_RDWR)
       else:
         # the kernel usually sends O_TRUNC as a separate truncate after the open,
         #  so we must preserve the existing contents for in-place edits;
@@ -44,7 +60,7 @@ def _fuser_class():
         try:
           f = self.fs.open(fn, 'rb+')
         except (ValueError, NotImplementedError, io.UnsupportedOperation, PermissionError):
-          f = self.fs.open(fn, 'wb')
+          f = self._open_writable(fn, access == os.O_RDWR)
       fh = self.counter
       self.cache[fh] = f
       self.counter += 1

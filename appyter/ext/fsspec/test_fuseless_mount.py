@@ -58,6 +58,17 @@ def test_fuse_mount():
         with (mnt_dir/'bye').open('r+b') as fw:
           fw.truncate(1)
         assert_eq((mnt_dir/'bye').read_bytes(), b'G')
+        # files being written can be read back before they're closed (e.g. HDF5 does this),
+        #  whether they're new or truncated
+        for name in ('new.h5', 'bye'):
+          fd = os.open(mnt_dir/name, os.O_RDWR | os.O_CREAT | os.O_TRUNC)
+          try:
+            os.write(fd, b'Hello World!')
+            assert_eq(os.pread(fd, 5, 6), b'World')
+            os.pwrite(fd, b'J', 6)
+          finally:
+            os.close(fd)
+          assert_eq((mnt_dir/name).read_bytes(), b'Hello Jorld!')
     finally:
       fs.rm('', recursive=True)
 
