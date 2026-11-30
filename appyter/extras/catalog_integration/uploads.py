@@ -1,5 +1,5 @@
 from dataclasses import dataclass, asdict
-from appyter.ext.urllib import join_url, parent_url
+from appyter.extras.catalog_integration.postgrest import postgrest_url
 
 @dataclass(frozen=True,)
 class FileInfo:
@@ -16,10 +16,7 @@ async def add_file(data: FileInfo, auth=None, config=None):
     raise_for_status=True,
   ) as session:
     async with session.post(
-      join_url(
-        parent_url(config['PUBLIC_URL']),
-        'postgrest/rpc/add_file',
-      ),
+      postgrest_url(config, 'rpc/add_file'),
       json=asdict(data),
     ) as res:
       return await res.json()
@@ -34,9 +31,6 @@ async def list_files(auth=None, config=None):
     raise_for_status=True,
   ) as session:
     async with session.get(
-      join_url(
-        parent_url(config['PUBLIC_URL']),
-        'postgrest/user_file',
-      ),
+      postgrest_url(config, 'user_file'),
     ) as res:
       return await res.json()

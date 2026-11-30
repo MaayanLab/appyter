@@ -1,4 +1,4 @@
-from appyter.ext.urllib import join_url, parent_url
+from appyter.extras.catalog_integration.postgrest import postgrest_url
 
 async def get_user_config(auth=None, config=None):
   if not auth: raise PermissionError
@@ -10,10 +10,7 @@ async def get_user_config(auth=None, config=None):
     raise_for_status=True,
   ) as session:
     async with session.post(
-      join_url(
-        parent_url(config['PUBLIC_URL']),
-        'postgrest/rpc/user_config',
-      ),
+      postgrest_url(config, 'rpc/user_config'),
       json=dict(config=None),
     ) as res:
       return await res.json()

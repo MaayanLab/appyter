@@ -40,7 +40,7 @@ async def dispatcher_ctx(app):
   #
   app['dispatch_queue'] = asyncio.Queue()
   app['tasks'] = LockedOrderedDict()
-  timeout = app['config'].get('JOB_TIMEOUT')
+  timeout = app['config'].get('TIMEOUT')
   if timeout: timeout = float(timeout)
   #
   logger.info('Starting background tasks...')

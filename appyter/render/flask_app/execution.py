@@ -10,6 +10,15 @@ from appyter.render.flask_app.room_manager import enter_room, find_room, room_lo
 from appyter.ext.uuid import sanitize_sha1sum, generate_uuid
 from appyter.ext.urllib import join_url
 
+def executor_callback_url(request_url, internal_url=None):
+  ''' Executions report back to the appyter over socket.io at the url they were submitted from,
+  when configured (e.g. in kubernetes), we use the appyter's internal url instead of the public one
+  '''
+  if not internal_url: return request_url
+  import urllib.parse
+  request, internal = urllib.parse.urlparse(request_url), urllib.parse.urlparse(internal_url)
+  return request._replace(scheme=internal.scheme, netloc=internal.netloc).geturl()
+
 # construct/join a notebook
 @socketio.on('submit')
 async def submit(sid, data):
@@ -63,7 +72,7 @@ async def submit(sid, data):
               ipynb=os.path.basename(config['IPYNB']),
               session=instance_id,
               id=generate_uuid(),
-              url=join_url(request_url, instance_id),
+              url=join_url(executor_callback_url(request_url, config.get('INTERNAL_URL')), instance_id),
               storage=storage,
               debug=config['DEBUG'],
             )

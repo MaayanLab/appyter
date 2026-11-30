@@ -151,6 +151,9 @@ class URI:
     return expand_dotmap(parse_qs_values(self.fragment_query)) if self.fragment_query is not None else {}
 
   def _authority_path(self):
+    if self.path in ('', '/'):
+      # join_url would render the root as /.
+      return self.authority + self.path
     authority_path = join_url(self.authority, self.path)
     # join_url normalizes away a trailing slash, but servers may treat `/a/` and `/a` differently
     if self.path.endswith('/') and self.path != '/' and not authority_path.endswith('/'):
