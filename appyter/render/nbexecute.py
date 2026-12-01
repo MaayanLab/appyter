@@ -132,6 +132,9 @@ async def nbexecute_async_inner(nb, mnt, emit=None, subscribe=None):
       nb,
       allow_errors=True,
       timeout=None,
+      # kernels can take well over nbclient's default (60s) to start, e.g. when emulated
+      #  (amd64 images on arm64 machines)
+      startup_timeout=int(os.environ.get('APPYTER_KERNEL_STARTUP_TIMEOUT', 300)),
       kernel_name='python3',
       resources={ 'metadata': {'path': str(mnt) } },
       iopub_hook=iopub_hook,
