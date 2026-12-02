@@ -75,12 +75,17 @@ async def dispatcher_ctx(app):
     for _ in range(int(app['config']['JOBS']))
   ]
   yield
-  # queued jobs only exist in memory, they're lost either way
-  for task in tasks:
-    task.cancel()
-  for task in tasks:
+  # (e.g. while the server shuts down, we may be cancelled again before we're done)
+  from appyter.ext.asyncio.helpers import finish_despite_cancellation
+  await finish_despite_cancellation(_shutdown(app, tasks))
+
+async def _shutdown(app, workers):
+  # queued jobs only exist in memory, they're lost either way (running ones are cancelled)
+  for worker in workers:
+    worker.cancel()
+  for worker in workers:
     try:
-      await task
+      await worker
     except asyncio.CancelledError:
       pass
 
@@ -117,8 +122,9 @@ async def dispatcher(tasks=None, tasks_changed=None, jobs_per_image=1, timeout=N
     except Exception:
       logger.error(f"dispatch error: {traceback.format_exc()}")
     finally:
-      # (shielded so a worker cancelled while finishing still frees the slot)
-      await asyncio.shield(_finish(tasks, tasks_changed, job_id))
+      # (so a worker cancelled (again) while finishing still frees the slot)
+      from appyter.ext.asyncio.helpers import finish_despite_cancellation
+      await finish_despite_cancellation(_finish(tasks, tasks_changed, job_id))
 
 async def _finish(tasks, tasks_changed, job_id):
   async with tasks_changed:

@@ -41,6 +41,9 @@ async def ensure_terminated(proc: asyncio.subprocess.Process, grace=5):
         await asyncio.wait_for(proc.wait(), grace)
       except asyncio.TimeoutError:
         logger.warning(f"process {proc.pid} didn't exit after being killed")
+      except RuntimeError:
+        # the event loop is gone (e.g. we're shutting down), the process was killed regardless
+        pass
 
 async def _end_after_exit(proc, reader, queue, grace):
   ''' Once the process exits, stop reading its stdout after a grace period: processes it left
