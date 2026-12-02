@@ -1,0 +1,120 @@
+import io
+import time
+import asyncio
+from appyter.ext.events import EventLogWriter, read_events
+
+class CachingFS:
+  ''' A minimal in-memory filesystem which, like s3fs, caches listings unless `refresh=True`;
+  instances sharing `store` behave like separate processes using the same object store
+  '''
+  def __init__(self, store):
+    self.store = store
+    self.listing = None
+  def ls(self, path, detail=False, refresh=False):
+    if refresh or self.listing is None:
+      self.listing = sorted(self.store)
+    if not self.listing: raise FileNotFoundError(path)
+    return list(self.listing)
+  def makedirs(self, path, exist_ok=False):
+    pass
+  def open(self, name, mode='rb'):
+    fs = self
+    class Writer(io.BytesIO):
+      def close(self):
+        fs.store[name] = self.getvalue()
+        fs.listing = None # like s3fs, a process sees its own writes
+        super().close()
+    return Writer()
+  def cat_file(self, name):
+    if name not in self.store: raise FileNotFoundError(name)
+    return self.store[name]
+  def rm(self, name):
+    self.store.pop(name, None)
+    self.listing = None
+  def rmdir(self, path):
+    pass
+
+async def _collect(fs, **kwargs):
+  return [msg async for msg in read_events(fs, poll_interval=0.01, **kwargs) if msg is not None]
+
+def _events(*statuses):
+  return [dict(type='status', data=status) for status in statuses]
+
+def test_read_events_written_by_another_process():
+  ''' Events written by another process (e.g. the execution's job) are seen, even though
+  the reader's filesystem listed (& cached) the directory before they were written
+  '''
+  store = {}
+  async def run():
+    reader_fs, writer_fs = CachingFS(store), CachingFS(store)
+    async with EventLogWriter(CachingFS(store), flush_interval=0.01) as appyter:
+      await appyter.emit(dict(type='status', data='Queued'))
+    async def job():
+      await asyncio.sleep(0.1)
+      writer = EventLogWriter(writer_fs, flush_interval=0.01, cleanup_delay=0.1)
+      for msg in _events('Starting', 'Executing', 'Success'):
+        await writer.emit(msg)
+      await writer.emit(dict(type='end', data=dict(completed=True)))
+    _, events = await asyncio.gather(job(), asyncio.wait_for(_collect(reader_fs), 5))
+    return events
+  events = asyncio.run(run())
+  assert [e['data'] for e in events if e['type'] == 'status'] == ['Queued', 'Starting', 'Executing', 'Success']
+  assert events[-1] == dict(type='end', data=dict(completed=True))
+
+def test_read_events_complete_notebook_before_last_events():
+  ''' The notebook is saved before the writer's last events, those must still be relayed
+  rather than ending the stream as soon as the notebook is complete
+  '''
+  store = {}
+  async def run():
+    writer = EventLogWriter(CachingFS(store), flush_interval=0.01, cleanup_delay=0.1)
+    await writer.emit(dict(type='status', data='Executing'))
+    await writer.flush()
+    async def job():
+      # the notebook is saved (is_complete is true from here on), then the last events follow
+      await asyncio.sleep(0.2)
+      await writer.emit(dict(type='status', data='Success'))
+      await writer.emit(dict(type='end', data=dict(completed=True)))
+    async def is_complete():
+      return True
+    _, events = await asyncio.gather(job(), asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, complete_check_interval=0.01), 5))
+    return events
+  events = asyncio.run(run())
+  assert [e['data'] for e in events if e['type'] == 'status'] == ['Executing', 'Success']
+  assert events[-1] == dict(type='end', data=dict(completed=True))
+
+def test_read_events_late_viewer():
+  ''' The events were already cleaned up, the stream ends right away '''
+  async def is_complete():
+    return True
+  start = time.monotonic()
+  events = asyncio.run(asyncio.wait_for(_collect(CachingFS({}), is_complete=is_complete, complete_check_interval=0.01), 5))
+  assert events == [dict(type='end', data=dict(completed=True))]
+  assert time.monotonic() - start < 1
+
+def test_read_events_writer_died():
+  ''' The notebook is complete but the writer never ended its events (nor cleaned them up),
+  the stream ends after the grace period
+  '''
+  store = {}
+  async def run():
+    writer = EventLogWriter(CachingFS(store), flush_interval=0.01)
+    await writer.emit(dict(type='status', data='Executing'))
+    await writer.flush()
+    async def is_complete():
+      return True
+    return await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, complete_check_interval=0.01, complete_grace=0.2), 5)
+  events = asyncio.run(run())
+  assert [e['data'] for e in events if e['type'] == 'status'] == ['Executing']
+  assert events[-1] == dict(type='end', data=dict(completed=True))
+
+def test_read_events_not_complete_keeps_waiting():
+  ''' Without events nor a complete notebook (e.g. still queued), the stream doesn't end '''
+  async def is_complete():
+    return False
+  async def run():
+    try:
+      await asyncio.wait_for(_collect(CachingFS({}), is_complete=is_complete, complete_check_interval=0.01), 0.3)
+    except asyncio.TimeoutError:
+      return 'waiting'
+  assert asyncio.run(run()) == 'waiting'
