@@ -67,10 +67,15 @@ class DRSFileSystem(SyncAsyncFileSystem, AsyncFileSystem):
         access_url = await req.json()
     else:
       raise RuntimeError('Invalid DRS Implementation')
-    # convert access_url into fsspec url
-    url = URI(access_url['url']).with_fragment(None)
-    if access_url.get('headers'):
-      url = url.with_fragment_query(access_url.get('headers', {}))
+    # convert access_url into fsspec url, the DRS server is a third party: it decides where the
+    #  object is, but only with the expected schemes (e.g. not file://) & options (headers)
+    url = URI(access_url.get('url') if isinstance(access_url, dict) else None).with_fragment(None)
+    if url.scheme not in acceptible_types:
+      raise RuntimeError('Invalid DRS Implementation')
+    if access_url.get('headers') and url.scheme == 'https':
+      url = url.with_fragment_query({
+        f"headers.{k}": str(v) for k, v in access_url['headers'].items()
+      })
     if access_method.get('region'):
       url = url.update_fragment_query({
         f"{access_method['type']}.region": access_method['region']

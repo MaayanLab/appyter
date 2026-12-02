@@ -25,6 +25,7 @@ class DockerExecutor(AbstractExecutor):
       *(
         f"--{k}={v}" if len(k) > 1 else f"-{k}{v}"
         for k, v in dict_merge({
+          'rm': 'true',
           'device': '/dev/fuse',
           'cap-add': 'SYS_ADMIN',
           'security-opt': 'apparmor:unconfined',
@@ -46,8 +47,12 @@ class DockerExecutor(AbstractExecutor):
     return await super().__aenter__()
 
   async def _submit(self, **job):
+    # the storage (which may have credentials) is given through the environment rather than
+    #  as an argument (visible to anyone on the host & in `docker inspect`)
+    args = list(self._args)
+    args.insert(-1, '--env=APPYTER_DATA_DIR')
     full_args = [
-      *self._args,
+      *args,
       'appyter', 'nbexecute',
       *(
         f"--{k}={v}" if len(k) > 1 else f"-{k}{v}"
@@ -56,14 +61,13 @@ class DockerExecutor(AbstractExecutor):
             'w': f"storage://{job['cwd']}",
             's': 'file:///dev/stdout',
             'fuse': 'true',
-            'data-dir': job['storage'],
           },
           **self.executor_options.get('args', {})
         ).items()
       ),
       job['ipynb'],
     ]
-    async for msg, done in sh(*full_args, stderr=sys.stderr):
+    async for msg, done in sh(*full_args, stderr=sys.stderr, env=dict(os.environ, APPYTER_DATA_DIR=job['storage'])):
       yield msg, done
 
   async def _run(self, **job):

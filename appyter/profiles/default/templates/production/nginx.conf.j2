@@ -206,6 +206,10 @@ http {
     }
 
     location ~ ^{{ join_routes(_config.PREFIX, '([^/]+)', '(.+)') }}$ {
+      # files written by executions (which may contain user values) can't run on the appyter's origin
+      #  (e.g. html reports still work, but sandboxed: without the appyter's cookies or storage)
+      add_header Content-Security-Policy "sandbox allow-scripts allow-popups allow-forms allow-downloads" always;
+      add_header X-Content-Type-Options "nosniff" always;
       {%- if _config.DATA_DIR.startswith('/') %}
       root "{{ join_routes(_config.DATA_DIR, 'output') }}";
       try_files "/$1/$2" =404;

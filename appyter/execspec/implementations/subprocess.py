@@ -21,13 +21,14 @@ class SubprocessExecutor(AbstractExecutor):
       'appyter', 'nbexecute',
       '-w', f"storage://{job['cwd']}",
       '-s', 'file:///dev/stdout',
-      '--data-dir', job['storage'],
       '--fuse=true',
       job['ipynb'],
       stderr=sys.stderr,
       env=dict(
         { k: v for k, v in os.environ.items() if not k.startswith('APPYTER_') },
         PYTHONPATH=':'.join(sys.path),
+        # (rather than an argument, visible to anyone on the host, the storage may have credentials)
+        APPYTER_DATA_DIR=job['storage'],
       ),
     ):
       yield msg, done

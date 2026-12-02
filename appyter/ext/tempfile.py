@@ -19,6 +19,10 @@ def tempdir(path=None):
       shutil.rmtree(tempdir)
 
 def mktemp(suffix='', prefix='appyter-tmp', dir=None):
-  ''' Same as tempfile.mktemp but with appyter prefix
+  ''' The path of a new (empty) temporary file with the appyter prefix, unlike tempfile.mktemp
+  the file is created (securely), so nobody else can create it first (e.g. a symlink)
   '''
-  return tempfile.mktemp(suffix=suffix, prefix=prefix, dir=dir)
+  import os
+  fd, path = tempfile.mkstemp(suffix=suffix, prefix=prefix, dir=dir)
+  os.close(fd)
+  return path

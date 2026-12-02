@@ -49,6 +49,6 @@ async def prepare_request(req):
         cavatica_project = user_config.get('cavatica_project')
       data['_storage'] = f"cavatica://{cavatica_project}"
     else:
-      assert data['_storage'].startsWith('cavatica://'), 'CAVATICA executor requires CAVATICA storage'
+      assert isinstance(data['_storage'], str) and data['_storage'].startswith('cavatica://'), 'CAVATICA executor requires CAVATICA storage'
   #
   return data
