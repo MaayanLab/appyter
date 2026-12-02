@@ -78,4 +78,5 @@ class DockerExecutor(AbstractExecutor):
         except asyncio.CancelledError: raise
         except: logger.warning(traceback.format_exc())
     if msg != 0:
-      yield dict(type='error', data=f"Container exited with error code")
+      from appyter.ext.events import FAILURE_MESSAGE
+      yield dict(type='error', data=f"The execution's container exited unexpectedly (exit code {msg}). {FAILURE_MESSAGE}")

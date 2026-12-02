@@ -1,7 +1,7 @@
 import io
 import time
 import asyncio
-from appyter.ext.events import EventLogWriter, read_events
+from appyter.ext.events import EventLogWriter, read_events, execution_log_state, write_events, FAILURE_MESSAGE
 from appyter.ext.asyncio.helpers import ensure_sync
 
 import pytest
@@ -128,3 +128,55 @@ def test_read_events_not_complete_keeps_waiting():
     except asyncio.TimeoutError:
       return 'waiting'
   assert ensure_sync(run)() == 'waiting'
+
+def test_read_events_heartbeats_keep_a_silent_execution_alive():
+  ''' A writer which is quiet (e.g. a long-running cell) but alive isn't considered failed '''
+  store = {}
+  async def is_complete():
+    return False
+  async def run():
+    async with EventLogWriter(CachingFS(store), flush_interval=0.01, heartbeat_interval=0.05) as writer:
+      await writer.emit(dict(type='status', data='Executing'))
+      try:
+        await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, stale_timeout=0.3), 1)
+      except asyncio.TimeoutError:
+        return 'waiting'
+  assert ensure_sync(run)() == 'waiting'
+
+def test_read_events_stale_execution_fails():
+  ''' Nobody reports on the execution anymore (e.g. the process running it died): the failure
+  is recorded in the log, so other viewers see it too
+  '''
+  store = {}
+  async def is_complete():
+    return False
+  async def run():
+    async with EventLogWriter(CachingFS(store), flush_interval=0.01, heartbeat_interval=None) as writer:
+      await writer.emit(dict(type='status', data='Executing'))
+    async def on_stale(*failure):
+      await write_events(CachingFS(store), *failure)
+    first = await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, on_stale=on_stale, stale_timeout=0.2), 5)
+    second = await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, stale_timeout=60), 5)
+    return first, second, await execution_log_state(CachingFS(store))
+  first, second, log_state = ensure_sync(run)()
+  failure = [dict(type='error', data=FAILURE_MESSAGE), dict(type='end', data=dict(completed=False, failed=True))]
+  assert first == _events('Executing') + failure
+  assert second == first
+  assert log_state == 'ended'
+
+def test_read_events_stale_execution_fails_without_recording():
+  async def run():
+    return await asyncio.wait_for(_collect(CachingFS({}), stale_timeout=0.1), 5)
+  assert ensure_sync(run)()[0] == dict(type='error', data=FAILURE_MESSAGE)
+
+def test_execution_log_state():
+  store = {}
+  async def run():
+    states = [await execution_log_state(CachingFS(store))]
+    await write_events(CachingFS(store), dict(type='status', data='Queued'))
+    states.append(await execution_log_state(CachingFS(store)))
+    states.append(await execution_log_state(CachingFS(store), stale_timeout=-1))
+    await write_events(CachingFS(store), dict(type='error', data='x'), dict(type='end'))
+    states.append(await execution_log_state(CachingFS(store)))
+    return states
+  assert ensure_sync(run)() == ['none', 'active', 'stale', 'ended']

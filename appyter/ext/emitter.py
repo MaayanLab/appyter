@@ -22,14 +22,8 @@ async def url_to_emitter(url, storage=None):
     with fsspec.open(url, 'w') as fw:
       yield json_emitter_factory(fw)
   elif url.startswith('storage://'):
-    from appyter.ext.events import EventLogWriter
-    from appyter.ext.fsspec.core import url_to_chroot_fs
-    if storage is not None:
-      from appyter.ext.urllib import URI
-      fs = url_to_chroot_fs(str(URI(storage).join(url[len('storage://'):])))
-    else:
-      fs = url_to_chroot_fs(url)
-    async with EventLogWriter(fs) as writer:
+    from appyter.ext.events import EventLogWriter, url_to_events_fs
+    async with EventLogWriter(url_to_events_fs(url, storage=storage)) as writer:
       yield writer.emit
   else:
     logger.error(f"Emitter not recognized ({url}), falling back to stderr")

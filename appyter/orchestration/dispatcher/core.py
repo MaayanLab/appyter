@@ -130,6 +130,11 @@ async def on_submit(request):
     return web.json_response(0)
   async with core['tasks_changed']:
     if job_id not in core['tasks']:
+      # the job's event log is kept open (with heartbeats) from now on, so that viewers can tell
+      #  a queued job from one nobody is reporting on anymore
+      from appyter.ext.events import EventLogWriter, url_to_events_fs
+      event_log = EventLogWriter(url_to_events_fs(request_data['url'], storage=request_data['storage']))
+      core['event_logs'][job_id] = await event_log.__aenter__()
       core['tasks'][job_id] = dict(request_data, queued_ts=_now())
       core['tasks_changed'].notify_all()
     return web.json_response(_position(core['tasks'], job_id))
@@ -140,6 +145,8 @@ async def dispatcher_ctx(app):
   # job id => job, in submission order, jobs which have started have a `started_ts`
   app['tasks'] = OrderedDict()
   app['tasks_changed'] = asyncio.Condition()
+  # job id => its (open) event log
+  app['event_logs'] = {}
   timeout = app['config'].get('TIMEOUT')
   if timeout: timeout = float(timeout)
   #
@@ -149,6 +156,7 @@ async def dispatcher_ctx(app):
       dispatcher(
         tasks=app['tasks'],
         tasks_changed=app['tasks_changed'],
+        event_logs=app['event_logs'],
         jobs_per_image=int(app['config']['JOBS_PER_IMAGE']),
         timeout=timeout,
       )
@@ -169,6 +177,16 @@ async def _shutdown(app, workers):
       await worker
     except asyncio.CancelledError:
       pass
+  # let the viewers of jobs which never started know now, rather than when they go stale
+  from appyter.ext.events import FAILURE_MESSAGE
+  for job_id, event_log in list(app['event_logs'].items()):
+    try:
+      await event_log.emit(dict(type='error', data=FAILURE_MESSAGE))
+      await event_log.emit(dict(type='end'))
+      await event_log.__aexit__(None, None, None)
+    except Exception:
+      logger.warning(f"failed to close the event log of {job_id}", exc_info=True)
+  app['event_logs'].clear()
 
 def create_core(config):
   app = web.Application(middlewares=[token_auth])
@@ -179,20 +197,17 @@ def create_core(config):
   app.cleanup_ctx.append(dispatcher_ctx)
   return app
 
-async def dispatch(job_id, job):
+async def dispatch(job_id, job, emit):
   from appyter.ext.events import relay
-  from appyter.ext.emitter import url_to_emitter
   from appyter.execspec.core import url_to_executor
-  # job['url'] is the job's event log, relative to job['storage']
-  async with url_to_emitter(job['url'], storage=job['storage']) as emitter:
-    async def messages():
-      async with url_to_executor(job['executor']) as executor:
-        logger.info(f"Dispatching job {job_id}")
-        async for msg in executor._run(**job):
-          yield msg
-    await relay(messages(), emitter)
+  async def messages():
+    async with url_to_executor(job['executor']) as executor:
+      logger.info(f"Dispatching job {job_id}")
+      async for msg in executor._run(**job):
+        yield msg
+  await relay(messages(), emit)
 
-async def dispatcher(tasks=None, tasks_changed=None, jobs_per_image=1, timeout=None):
+async def dispatcher(tasks=None, tasks_changed=None, event_logs=None, jobs_per_image=1, timeout=None):
   ''' A worker: runs the next job which can be run, one at a time
   '''
   while True:
@@ -200,8 +215,9 @@ async def dispatcher(tasks=None, tasks_changed=None, jobs_per_image=1, timeout=N
       await tasks_changed.wait_for(lambda: _next_job(tasks, jobs_per_image) is not None)
       job_id, job = _next_job(tasks, jobs_per_image)
       job['started_ts'] = _now()
+    event_log = event_logs.get(job_id)
     try:
-      await asyncio.wait_for(dispatch(job_id, job), timeout=timeout)
+      await asyncio.wait_for(dispatch(job_id, job, event_log.emit), timeout=timeout)
     except asyncio.CancelledError:
       raise
     except asyncio.TimeoutError:
@@ -209,11 +225,15 @@ async def dispatcher(tasks=None, tasks_changed=None, jobs_per_image=1, timeout=N
     except Exception:
       logger.error(f"dispatch error: {traceback.format_exc()}")
     finally:
-      # (so a worker cancelled (again) while finishing still frees the slot)
+      # (so a worker cancelled (again) while finishing still closes the log & frees the slot)
       from appyter.ext.asyncio.helpers import finish_despite_cancellation
-      await finish_despite_cancellation(_finish(tasks, tasks_changed, job_id))
+      await finish_despite_cancellation(_finish(tasks, tasks_changed, event_logs, job_id))
 
-async def _finish(tasks, tasks_changed, job_id):
+async def _finish(tasks, tasks_changed, event_logs, job_id):
+  event_log = event_logs.pop(job_id, None)
+  if event_log is not None:
+    try: await event_log.__aexit__(None, None, None)
+    except Exception: logger.warning(f"failed to close the event log of {job_id}", exc_info=True)
   async with tasks_changed:
     tasks.pop(job_id, None)
     tasks_changed.notify_all()
