@@ -22,6 +22,9 @@ class CachingFS:
     if refresh or self.listing is None:
       self.listing = sorted(self.store)
     if not self.listing: raise FileNotFoundError(path)
+    if detail:
+      # no modification times/etags: heartbeats are compared by content
+      return [dict(name=name, type='file', size=len(self.store.get(name, b''))) for name in self.listing]
     return list(self.listing)
   def makedirs(self, path, exist_ok=False):
     pass
@@ -180,3 +183,26 @@ def test_execution_log_state():
     states.append(await execution_log_state(CachingFS(store)))
     return states
   assert ensure_sync(run)() == ['none', 'active', 'stale', 'ended']
+
+def test_heartbeat_is_one_object_removed_on_close():
+  ''' A quiet writer overwrites a single heartbeat object rather than writing new batches '''
+  store = {}
+  async def run():
+    async with EventLogWriter(CachingFS(store), flush_interval=0.01, heartbeat_interval=0.02) as writer:
+      await writer.emit(dict(type='status', data='Executing'))
+      await asyncio.sleep(0.3)
+      during = sorted(store)
+    return during, sorted(store)
+  during, after = ensure_sync(run)()
+  assert len([n for n in during if n.endswith('.json')]) == 1
+  assert len([n for n in during if n.startswith('heartbeat-')]) == 1
+  assert [n for n in after if n.startswith('heartbeat-')] == []
+
+def test_execution_log_state_heartbeat_only():
+  ''' A writer which only heartbeats (e.g. the dispatcher, for a queued job) is active '''
+  store = {}
+  async def run():
+    async with EventLogWriter(CachingFS(store), heartbeat_interval=0.01) as writer:
+      await asyncio.sleep(0.3)
+      return await execution_log_state(CachingFS(store))
+  assert ensure_sync(run)() == 'active'
