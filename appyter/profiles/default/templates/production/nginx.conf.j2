@@ -3,7 +3,7 @@
     levels=1:2 keys_zone={{ name }}:10m max_size=1g
     inactive=60m use_temp_path=off;
 {%- endmacro -%}
-{%- macro proxy(remote, ws, cache) -%}
+{%- macro proxy(remote, cache=False) -%}
       {%- if _config.PROXY %}
       {#- requests may also come directly (e.g. executions reporting back from inside a cluster) #}
       proxy_set_header Host $proxied_host;
@@ -14,14 +14,6 @@
       proxy_set_header X-Forwarded-For $remote_addr;
       proxy_set_header X-Forwarded-Proto $scheme;
       {%- endif %}
-      {%- if ws %}
-      proxy_http_version 1.1;
-      proxy_set_header Upgrade $http_upgrade;
-      proxy_set_header Connection $connection_upgrade;
-      proxy_read_timeout 900s;
-      proxy_send_timeout 900s;
-      proxy_connect_timeout 900s;
-      {%- endif %}
       proxy_pass {{ remote }};
       proxy_force_ranges on;
       {%- if cache %}
@@ -30,8 +22,7 @@
       proxy_cache_use_stale error timeout http_500 http_502 http_503 http_504;
       proxy_cache_lock on;
       {%- endif %}
-      {#- modest in-memory buffers (<=1MB/request): larger responses spill to temp files instead of RAM,
-          note that proxy_buffer_size also sizes each direction of a websocket tunnel #}
+      {#- modest in-memory buffers (<=1MB/request): larger responses spill to temp files instead of RAM #}
       proxy_buffer_size 16k;
       proxy_buffers 16 64k;
 {%- endmacro -%}
@@ -95,11 +86,6 @@ http {
   }
   {%- endif %}
 
-  map $http_upgrade $connection_upgrade {
-    default Upgrade;
-    '' close;
-  }
-
   server {
     listen {{ _config.PORT }};
     server_name {{ _config.HOST }};
@@ -121,7 +107,7 @@ http {
       if ($parsed_method = 'GET:application/vnd.jupyter') {
         rewrite ^(.*)/$ "$1/{{ _config.IPYNB }}";
       }
-      {{ proxy('http://appyter', False, 'appyter-core') }}
+      {{ proxy('http://appyter', 'appyter-core') }}
     }
 
     location = {{ join_routes(_config.PREFIX, 'index.html') }} {
@@ -152,20 +138,32 @@ http {
       {% endif %}
     }
 
-    location ^~ {{ join_routes(_config.PREFIX, 'socket.io') }}/ {
-      {{ proxy('http://appyter', True) }}
+    location ^~ {{ join_routes(_config.PREFIX, 'events') }}/ {
+      {#- execution progress (text/event-stream, with keep-alives every 15s): no buffering/caching #}
+      {{ proxy('http://appyter') }}
+      proxy_buffering off;
+    }
+
+    location ^~ {{ join_routes(_config.PREFIX, 'execute') }}/ {
+      {{ proxy('http://appyter') }}
+    }
+
+    location = {{ join_routes(_config.PREFIX, 'upload') }} {
+      {#- stream uploads to the appyter rather than spooling them here first #}
+      {{ proxy('http://appyter') }}
+      proxy_request_buffering off;
     }
 
     location ^~ {{ join_routes(_config.PREFIX, 'ssr') }}/ {
-      {{ proxy('http://appyter', False) }}
+      {{ proxy('http://appyter') }}
     }
 
     location ^~ {{ join_routes(_config.PREFIX, 'check') }}/ {
-      {{ proxy('http://appyter', False) }}
+      {{ proxy('http://appyter') }}
     }
 
     location ^~ {{ join_routes(_config.PREFIX, 'ga4gh') }}/ {
-      {{ proxy('http://appyter', False, 'appyter-ga4gh') }}
+      {{ proxy('http://appyter', 'appyter-ga4gh') }}
     }
 
     location ~ ^{{ join_routes(_config.PREFIX, 'static') }}/(.*)$ {
@@ -185,12 +183,12 @@ http {
     }
 
     location ~ ^{{ join_routes(_config.PREFIX, 'export') }}/(.*)$ {
-      {{ proxy('http://appyter', False, 'appyter-export') }}
+      {{ proxy('http://appyter', 'appyter-export') }}
     }
 
     {%- for blueprint_name in find_blueprints(config=_config).keys() %}
     location ~ ^{{ join_routes(_config.PREFIX, blueprint_name) }}/(.*)$ {
-      {{ proxy('http://appyter', False, False) }}
+      {{ proxy('http://appyter') }}
     }
     {%- endfor %}
 
@@ -214,11 +212,11 @@ http {
       root "{{ join_routes(_config.DATA_DIR, 'output') }}";
       try_files "/$1/$2" =404;
       {%- endif %}
-      {{ proxy('http://appyter', False, 'appyter-data') }}
+      {{ proxy('http://appyter', 'appyter-data') }}
     }
 
     location {{ join_routes(_config.PREFIX) }} {
-      {{ proxy('http://appyter', False, 'appyter-core') }}
+      {{ proxy('http://appyter', 'appyter-core') }}
     }
 
     {%- if _config.PREFIX %}

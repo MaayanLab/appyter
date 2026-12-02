@@ -1,16 +1,17 @@
 export default async function livereload(window) {
-  const { default: socket } = await import('@/lib/socket')
-  let first_connect = true
-  socket.on('connect', () => {
-    if (first_connect) {
+  const source = new EventSource(`${window._config.PREFIX}/livereload`)
+  let connected = false
+  source.addEventListener('open', () => {
+    if (!connected) {
       console.debug('connected')
-      first_connect = false
+      connected = true
     } else {
+      // the server restarted (e.g. it was reloaded)
       console.debug('reconnect')
       window.location.reload()
     }
   })
-  socket.on('livereload', (data) => {
+  source.addEventListener('livereload', () => {
     console.debug('livereload')
     window.location.reload()
   })

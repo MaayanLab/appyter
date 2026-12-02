@@ -39,27 +39,20 @@ async def app_runner(emitter, config):
 
 async def app_messager(emitter, config):
   import asyncio
+  import aiohttp
   from appyter.ext.urllib import join_slash
-  from appyter.ext.socketio import AsyncClient
-  from appyter.ext.asyncio.try_n_times import async_try_n_times
-  async with AsyncClient() as sio:
-    #
+  url = f"http://{config['HOST']}:{config['PORT']}{join_slash(config['PREFIX'], 'livereload')}"
+  async with aiohttp.ClientSession() as session:
     @emitter.on('livereload')
     async def livereload(changes):
       logger.info(f"LiveReload {changes}")
-      await sio.emit('livereload', {})
+      try:
+        async with session.post(url) as resp:
+          resp.raise_for_status()
+      except Exception as e:
+        logger.warning(f"LiveReload failed: {e}")
     #
-    @emitter.on('quit')
-    async def quit():
-      logger.info('Disconnecting..')
-      await sio.disconnect()
-    #
-    origin = f"http://{config['HOST']}:{config['PORT']}"
-    path = join_slash(config['PREFIX'], "socket.io")
-    logger.info(f"Connecting to appyter server at {origin}{path}...")
-    await asyncio.sleep(1)
-    await async_try_n_times(3, sio.connect, origin, socketio_path=path)
-    await sio.wait()
+    await asyncio.Event().wait()
 
 async def file_watcher(emitter, evt, path, glob_filter):
   from watchfiles import awatch

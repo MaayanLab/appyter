@@ -1,1 +1,0 @@
-"use strict";(Array.isArray(globalThis.webpackChunkappyter_js)?globalThis.webpackChunkappyter_js:globalThis.webpackChunkappyter_js=[]).push([[130],{6130(a,s,e){var r=e(5279);const t=(0,e(3508).Ay)({path:`${window._config.PREFIX}/socket.io/`,extraHeaders:{Authorization:(0,r.A)()}});e.d(s,["default",0,t])}}]);
