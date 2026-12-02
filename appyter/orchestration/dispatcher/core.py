@@ -1,3 +1,5 @@
+import re
+import hmac
 import asyncio
 import datetime
 import traceback
@@ -7,6 +9,49 @@ import logging
 logger = logging.getLogger(__name__)
 
 routes = web.RouteTableDef()
+
+# executor options a job may use by default, see `_executor_allowed`
+DEFAULT_EXECUTOR_PROTOCOLS = {'kube', 'docker'}
+DEFAULT_EXECUTOR_OPTION = re.compile(r'fuse|resources\.(limits|requests)\.[A-Za-z0-9_.-]+')
+
+def _executor_allowed(executor, pattern=None):
+  ''' Whether jobs may use this executor: it decides what runs, how (e.g. docker flags, privileged
+  pods) & where. When configured, it must match `pattern`, otherwise it must be a kube/docker
+  executor with at most fuse & resources options.
+  '''
+  if not isinstance(executor, str): return False
+  if pattern: return re.fullmatch(pattern, executor) is not None
+  protocol, sep, rest = executor.partition('::')
+  if not sep or protocol not in DEFAULT_EXECUTOR_PROTOCOLS: return False
+  image, _, options = rest.partition('#')
+  if not image or '?' in image or '::' in rest: return False
+  if not options: return True
+  if not options.startswith('?'): return False
+  import urllib.parse
+  try:
+    options = urllib.parse.parse_qsl(options[1:], keep_blank_values=True, strict_parsing=True)
+  except ValueError:
+    return False
+  return all(DEFAULT_EXECUTOR_OPTION.fullmatch(key) for key, _ in options)
+
+def _validate_job(job, config):
+  ''' An error message if the job isn't valid '''
+  if not isinstance(job, dict): return 'Invalid job'
+  for key in ('id', 'executor', 'url', 'storage', 'cwd', 'ipynb'):
+    if not isinstance(job.get(key), str) or not job[key]: return f"Invalid job, {key} is required"
+  if not _executor_allowed(job['executor'], config.get('EXECUTOR_PATTERN')): return 'Executor not allowed'
+  # where the job reports its progress (to the appyter which submitted it)
+  if not re.match(r'^https?://', job['url']): return 'Invalid job url'
+  return None
+
+@web.middleware
+async def token_auth(request, handler):
+  ''' When the dispatcher has a token (APPYTER_DISPATCHER_TOKEN), it's required to use it '''
+  token = request.app['config'].get('TOKEN')
+  if token:
+    if not hmac.compare_digest(request.headers.get('Authorization', ''), f"Bearer {token}"):
+      raise web.HTTPUnauthorized()
+  return await handler(request)
 
 def _already_executed(job):
   ''' Whether the job's notebook was already executed (or is executing), according to storage
@@ -52,7 +97,11 @@ async def on_get(request):
   core = request.app
   async with core['tasks_changed']:
     return web.json_response(dict(
-      tasks=list(core['tasks'].values()),
+      # (not the job's storage & url, which may contain credentials/tokens)
+      tasks=[
+        {k: task[k] for k in ('id', 'executor', 'queued_ts', 'started_ts') if k in task}
+        for task in core['tasks'].values()
+      ],
       ts=_now(),
     ))
 
@@ -64,10 +113,19 @@ async def on_submit(request):
    already executed according to storage (e.g. a retry which arrived after it finished).
   '''
   core = request.app
-  request_data = await request.json()
+  try:
+    request_data = await request.json()
+  except ValueError:
+    raise web.HTTPBadRequest(reason='Invalid job')
+  error = _validate_job(request_data, core['config'])
+  if error:
+    logger.warning(f"rejected job: {error}")
+    raise web.HTTPBadRequest(reason=error)
   job_id = request_data['id']
   async with core['tasks_changed']:
     known = job_id in core['tasks']
+    if not known and len(core['tasks']) >= int(core['config'].get('MAX_QUEUED') or 1000):
+      raise web.HTTPServiceUnavailable(reason='The queue is full')
   if not known and await asyncio.to_thread(_already_executed, request_data):
     return web.json_response(0)
   async with core['tasks_changed']:
@@ -113,8 +171,10 @@ async def _shutdown(app, workers):
       pass
 
 def create_core(config):
-  app = web.Application()
+  app = web.Application(middlewares=[token_auth])
   app['config'] = config
+  if not config.get('TOKEN'):
+    logger.warning('The dispatcher has no token (APPYTER_DISPATCHER_TOKEN): anyone who can reach it can submit jobs')
   app.add_routes(routes)
   app.cleanup_ctx.append(dispatcher_ctx)
   return app

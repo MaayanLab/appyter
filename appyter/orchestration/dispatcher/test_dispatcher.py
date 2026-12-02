@@ -25,11 +25,12 @@ class FakeExecutor(AbstractExecutor):
 register_implementation('fake', FakeExecutor)
 
 def job(id, image='a', **kwargs):
-  return dict(dict(id=id, executor=f"fake::{image}", url='file:///dev/null', storage='memory://'), **kwargs)
+  # (nothing listens on the discard port: the progress reports go nowhere)
+  return dict(dict(id=id, executor=f"fake::{image}", url='http://127.0.0.1:9/socket.io/x', storage='memory://', cwd='output/x', ipynb='x.ipynb'), **kwargs)
 
 async def _with_dispatcher(test, **config):
   RUNS.clear()
-  app = create_core(dict(dict(JOBS=1, JOBS_PER_IMAGE=1, TIMEOUT=None), **config))
+  app = create_core(dict(dict(JOBS=1, JOBS_PER_IMAGE=1, TIMEOUT=None, EXECUTOR_PATTERN=r'fake::.+'), **config))
   async def run():
     async with TestClient(TestServer(app)) as client:
       await test(client)
@@ -162,3 +163,55 @@ def test_unexecuted_notebook_is_queued():
     assert await wait_until_idle(client)
     assert started('pending')
   asyncio.run(_with_dispatcher(test))
+
+def test_executor_allowed():
+  from appyter.orchestration.dispatcher.core import _executor_allowed
+  assert _executor_allowed('kube::maayanlab/appyter-x:1.0')
+  assert _executor_allowed('kube::maayanlab/appyter-x:1.0#?fuse=false&resources.limits.memory=4Gi')
+  assert _executor_allowed('docker::maayanlab/appyter-x:1.0')
+  for executor in (
+    'subprocess::', 'local::', 'fake::x', None, 'kube::',
+    'docker::attacker/img#?flags.v=/:/host&flags.privileged=true',
+    'kube::img#?privileged=true', 'kube::img#?namespace=kube-system', 'kube::img#?service_account=admin',
+    'kube::img?x=1', 'kube::a::subprocess::',
+  ):
+    assert not _executor_allowed(executor), executor
+  assert _executor_allowed('kube::maayanlab/appyter-x:1.0', r'kube::maayanlab/appyter-.+')
+  assert not _executor_allowed('kube::attacker/x', r'kube::maayanlab/appyter-.+')
+
+def test_rejects_invalid_jobs():
+  async def test(client):
+    for bad in (
+      job('x', executor='subprocess::'),
+      job('x', url='file:///tmp/x'),
+      dict(job('x'), storage=None),
+      [1, 2],
+    ):
+      async with client.post('/', json=bad) as resp:
+        assert resp.status == 400, bad
+    assert not RUNS
+  asyncio.run(_with_dispatcher(test))
+
+def test_token_required():
+  async def test(client):
+    async with client.post('/', json=job('x')) as resp:
+      assert resp.status == 401
+    async with client.get('/') as resp:
+      assert resp.status == 401
+    async with client.post('/', json=job('x'), headers={'Authorization': 'Bearer wrong'}) as resp:
+      assert resp.status == 401
+    async with client.post('/', json=job('x'), headers={'Authorization': 'Bearer secret'}) as resp:
+      assert resp.status == 200
+    async with client.get('/', headers={'Authorization': 'Bearer secret'}) as resp:
+      tasks = (await resp.json())['tasks']
+      # no storage/url (credentials, tokens) in the listing
+      assert all(set(task) <= {'id', 'executor', 'queued_ts', 'started_ts'} for task in tasks)
+  asyncio.run(_with_dispatcher(test, TOKEN='secret'))
+
+def test_queue_limit():
+  async def test(client):
+    await submit(client, job('a', sleep=1))
+    await submit(client, job('b', sleep=1))
+    async with client.post('/', json=job('c')) as resp:
+      assert resp.status == 503
+  asyncio.run(_with_dispatcher(test, MAX_QUEUED=2))
