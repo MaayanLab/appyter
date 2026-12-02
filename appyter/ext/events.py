@@ -385,9 +385,13 @@ async def relay(messages, emit):
       await emit(msg)
   except asyncio.CancelledError:
     if not ended:
-      with contextlib.suppress(Exception):
-        await emit(dict(type='error', data='The execution was cancelled.'))
-        await emit(dict(type='end'))
+      async def report():
+        with contextlib.suppress(Exception):
+          await emit(dict(type='error', data='The execution was cancelled.'))
+          await emit(dict(type='end'))
+      # (e.g. while shutting down, we may be cancelled again before it's written)
+      from appyter.ext.asyncio.helpers import finish_despite_cancellation
+      await finish_despite_cancellation(report())
     raise
   except Exception:
     logger.error(traceback.format_exc())
