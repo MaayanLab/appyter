@@ -15,14 +15,6 @@ RUN find /usr/local/lib/R -type f \( -name '*.so*' -o -perm -u+x \) -print0 \
       | xargs -r readlink -f | xargs -r -n1 sh -c 'dpkg -S "$1" || dpkg -S "${1#/usr}"' _ 2>/dev/null | cut -d: -f1 | sort -u \
       > /runtime-deps.txt
 {%- endif %}
-{%- if dockerfile.requirements %}
-
-# requirements.txt without the appyter library, which is installed last (see below): this stays identical
-#  across appyter library updates so they don't reinstall every other dependency
-FROM ubuntu:${UBUNTU_VERSION} AS requirements
-COPY requirements.txt /
-RUN { grep -v '^appyter' /requirements.txt || true; } > /base-requirements.txt
-{%- endif %}
 
 FROM ubuntu:${UBUNTU_VERSION} AS base
 ARG DEBIAN_FRONTEND=noninteractive
@@ -114,9 +106,9 @@ WORKDIR /home/ubuntu/app
 
 {%- if dockerfile.requirements %}
 
-# Python dependencies
-COPY --from=requirements --chown=ubuntu:ubuntu /base-requirements.txt ./
-RUN uv pip install --no-cache -r base-requirements.txt && rm base-requirements.txt
+# Python dependencies, including the appyter library so that they're resolved with it
+COPY --chown=ubuntu:ubuntu requirements.txt ./
+RUN uv pip install --no-cache -r requirements.txt && rm requirements.txt
 {%- endif %}
 {%- if dockerfile.setup_r %}
 
@@ -125,16 +117,11 @@ COPY --chown=ubuntu:ubuntu setup.R ./
 RUN Rscript setup.R && rm setup.R
 {%- endif %}
 
-# Additional (slow) steps go here, above the appyter library
+# Additional (slow) steps go here, above the appyter library version
 
-# The appyter library, installed last so that updating it only rebuilds from here
-{%- if dockerfile.requirements_appyter %}
-COPY --chown=ubuntu:ubuntu requirements.txt ./
-RUN uv pip install --no-cache -r requirements.txt && rm requirements.txt
-{%- else %}
-ARG APPYTER_VERSION="appyter[production] @ git+https://github.com/MaayanLab/appyter"
+# The appyter library version, installed last so that updating it (only this line) only rebuilds from here
+ARG APPYTER_VERSION={{ dockerfile.appyter_requirement | tojson }}
 RUN uv pip install --no-cache "${APPYTER_VERSION}"
-{%- endif %}
 
 COPY --chown=ubuntu:ubuntu . .
 

@@ -10,13 +10,14 @@ def dockerfile_context(cwd):
   ''' What the appyter in `cwd` has, which determines the steps of its Dockerfile
   '''
   isfile = lambda f: os.path.isfile(os.path.join(cwd, f))
-  requirements_appyter = False
+  # the appyter library requirement in requirements.txt (if any) is the default version installed last
+  appyter_requirement = None
   if isfile('requirements.txt'):
     with open(os.path.join(cwd, 'requirements.txt'), 'r') as fr:
-      requirements_appyter = any(re.match(r'^appyter\b', line) for line in fr)
+      appyter_requirement = next((line.strip() for line in fr if re.match(r'^appyter\b', line)), None)
   return dict(
     requirements=isfile('requirements.txt'),
-    requirements_appyter=requirements_appyter,
+    appyter_requirement=appyter_requirement or 'appyter[production] @ git+https://github.com/MaayanLab/appyter',
     setup_r=isfile('setup.R'),
     deps_txt=isfile('deps.txt'),
     deps_dir=os.path.isdir(os.path.join(cwd, 'deps')),
