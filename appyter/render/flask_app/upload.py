@@ -1,3 +1,4 @@
+import re
 import traceback
 import logging
 import shutil
@@ -41,6 +42,9 @@ def organize_file_io(data_fs, fr, filename=None):
 @route_join_with_or_without_slash(core, 'check', '<path:path>', methods=['GET'])
 def check(path):
   qs = request.query_string.decode()
+  # proxies (e.g. traefik) may merge the slashes of `check/https://...` in the path: restore them
+  #  (`file:/path` is a valid local path as is)
+  path = re.sub(r'^(?!file:)([a-zA-Z][a-zA-Z0-9+.-]*):/(?!/)', r'\1://', path)
   url = path + (('?'+qs) if qs else '')
   fs, fs_path = url_to_fs(url)
   if fs.exists(fs_path):
