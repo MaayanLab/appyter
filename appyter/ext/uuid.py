@@ -1,7 +1,8 @@
 
 def sanitize_sha1sum(val):
   import re
-  m = re.match(r'^[0-9a-f]{40}$', val)
+  if not isinstance(val, str): return None
+  m = re.fullmatch(r'[0-9a-f]{40}', val)
   return val if m else None
 
 def generate_uuid():

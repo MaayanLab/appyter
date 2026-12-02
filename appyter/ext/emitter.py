@@ -25,12 +25,18 @@ async def url_to_emitter(url):
       async with AsyncClient() as sio:
         url_parsed = urllib.parse.urlparse(url)
         url_path, room = url_parsed.path.rsplit('/', maxsplit=1)
+        # the token which allows us to forward events to the room
+        token = urllib.parse.parse_qs(url_parsed.query).get('token', [None])[0]
         try:
-          await sio.connect(f"{url_parsed.scheme}://{url_parsed.netloc}", socketio_path=url_path)
+          await sio.connect(
+            f"{url_parsed.scheme}://{url_parsed.netloc}",
+            socketio_path=url_path,
+            auth=dict(room=room, token=token) if token else None,
+          )
         except:
           await fallback_emitter(dict(
             type='error',
-            data=f"Failed to connect to {url}... falling back to stderr",
+            data=f"Failed to connect to {url_parsed.scheme}://{url_parsed.netloc}{url_parsed.path}... falling back to stderr",
             traceback=traceback.format_exc(),
           ))
         else:

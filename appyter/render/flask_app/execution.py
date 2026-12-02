@@ -1,11 +1,12 @@
 import os
 import asyncio
+import urllib.parse
 import traceback
 import logging
 logger = logging.getLogger(__name__)
 
 from appyter.render.flask_app.prepare import _prepare_data, _prepare_request, _prepare_results, _prepare_storage, _prepare_executor
-from appyter.render.flask_app.socketio import socketio
+from appyter.render.flask_app.socketio import socketio, forward_token
 from appyter.render.flask_app.room_manager import enter_room, find_room, room_lock
 from appyter.ext.uuid import sanitize_sha1sum, generate_uuid
 from appyter.ext.urllib import join_url
@@ -18,6 +19,15 @@ def executor_callback_url(request_url, internal_url=None):
   import urllib.parse
   request, internal = urllib.parse.urlparse(request_url), urllib.parse.urlparse(internal_url)
   return request._replace(scheme=internal.scheme, netloc=internal.netloc).geturl()
+
+async def _instance_exists(data, instance_id):
+  from appyter.ext.urllib import URI
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  storage = await _prepare_storage(data)
+  def exists():
+    with url_to_chroot_fs(str(URI(storage).join('output', instance_id))) as fs:
+      return fs.exists(os.path.basename(data['_config']['IPYNB']))
+  return await asyncio.to_thread(exists)
 
 # construct/join a notebook
 @socketio.on('submit')
@@ -36,6 +46,10 @@ async def submit(sid, data):
     instance_id = sanitize_sha1sum(data['_id'])
     assert instance_id is not None, 'Invalid session id'
     data.update(_config=config)
+    # only instances which exist can be executed
+    if not await find_room(instance_id) and not await _instance_exists(data, instance_id):
+      await socketio.emit('error', 'This instance does not exist.', to=sid)
+      return
   else:
     data = dict(_config=config)
     data.update(await _prepare_data(data))
@@ -72,7 +86,8 @@ async def submit(sid, data):
               ipynb=os.path.basename(config['IPYNB']),
               session=instance_id,
               id=generate_uuid(),
-              url=join_url(executor_callback_url(request_url, config.get('INTERNAL_URL')), instance_id),
+              # the execution authenticates with this token to report back to the instance's room
+              url=join_url(executor_callback_url(request_url, config.get('INTERNAL_URL')), instance_id) + '?' + urllib.parse.urlencode(dict(token=forward_token(config['SECRET_KEY'], instance_id))),
               storage=storage,
               debug=config['DEBUG'],
             )
