@@ -180,13 +180,17 @@ def create_core(config):
   return app
 
 async def dispatch(job_id, job):
+  from appyter.ext.events import relay
   from appyter.ext.emitter import url_to_emitter
   from appyter.execspec.core import url_to_executor
-  async with url_to_executor(job['executor']) as executor:
-    async with url_to_emitter(job['url']) as emitter:
-      logger.info(f"Dispatching job {job_id}")
-      async for msg in executor._run(**job):
-        await emitter(msg)
+  # job['url'] is the job's event log, relative to job['storage']
+  async with url_to_emitter(job['url'], storage=job['storage']) as emitter:
+    async def messages():
+      async with url_to_executor(job['executor']) as executor:
+        logger.info(f"Dispatching job {job_id}")
+        async for msg in executor._run(**job):
+          yield msg
+    await relay(messages(), emitter)
 
 async def dispatcher(tasks=None, tasks_changed=None, jobs_per_image=1, timeout=None):
   ''' A worker: runs the next job which can be run, one at a time

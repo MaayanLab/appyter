@@ -1,0 +1,204 @@
+''' Execution event logs kept in storage.
+
+The events of an execution are written to `events/{instance_id}/` in storage as immutable
+ batches: each flush writes a new object exactly once, and nothing is ever appended to or
+ rewritten. This works on object stores (e.g. S3) where writes are atomic but appends aren't
+ possible, and lets several writers (e.g. the appyter and the execution's job) report
+ concurrently without clobbering each other.
+
+Readers list the directory and replay batches in name order (names start with a timestamp).
+
+Event messages are `{ 'type': ..., 'data': ... }` with the types:
+  nb        the full notebook (at the start of the execution)
+  cell      [cell, cell_index], an updated cell
+  status    a status message
+  progress  the index of the cell being executed
+  error     an error message
+  end       no more events will follow, `data.completed` is true when the
+              executed notebook has been completely written to storage
+'''
+import json
+import time
+import uuid
+import asyncio
+import posixpath
+import traceback
+import contextlib
+import logging
+logger = logging.getLogger(__name__)
+
+from appyter.ext.asyncio.helpers import ensure_async
+
+def events_url(instance_id, root='storage://'):
+  ''' The url (relative to storage) where an instance's events are written
+  '''
+  return f"{root}events/{instance_id}/"
+
+def events_fs(storage, instance_id):
+  ''' A filesystem rooted at the events directory of an instance in a given storage uri
+  '''
+  from appyter.ext.urllib import URI
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  return url_to_chroot_fs(str(URI(storage).join('events', instance_id)))
+
+def _write_batch(fs, name, content):
+  try: fs.makedirs('', exist_ok=True)
+  except Exception: pass # e.g. object stores without directories
+  with fs.open(name, 'wb') as fw:
+    fw.write(content)
+
+def _list_batches(fs):
+  try:
+    return sorted(
+      name
+      for name in map(posixpath.basename, fs.ls('', detail=False))
+      if name.endswith('.json')
+    )
+  except FileNotFoundError:
+    return []
+
+def _remove(fs):
+  try:
+    for name in fs.ls('', detail=False):
+      fs.rm(posixpath.basename(name))
+    fs.rmdir('')
+  except FileNotFoundError:
+    pass
+
+async def clear_events(fs):
+  await ensure_async(_remove)(fs)
+
+class EventLogWriter:
+  ''' Write events to an event directory in batches.
+
+  Events are flushed at most every `flush_interval` seconds, successive updates to the same
+   cell within a batch are coalesced (cells are re-emitted in full on every output).
+  Once the notebook is completely written (an `end` event with `completed`), the event
+   directory is removed after `cleanup_delay` seconds, giving readers a chance to see it.
+  '''
+  def __init__(self, fs, flush_interval=1.0, cleanup_delay=5.0):
+    self.fs = fs
+    self.flush_interval = flush_interval
+    self.cleanup_delay = cleanup_delay
+    self._id = uuid.uuid4().hex[:8]
+    self._seq = 0
+    self._pending = []
+    self._lock = asyncio.Lock()
+    self._timer = None
+    self._closed = False
+
+  async def __aenter__(self):
+    return self
+
+  async def __aexit__(self, *args):
+    if self._timer is not None:
+      self._timer.cancel()
+      self._timer = None
+    await self.flush()
+
+  def _add(self, msg):
+    if msg.get('type') == 'cell':
+      index = msg['data'][1]
+      for i in range(len(self._pending)-1, -1, -1):
+        other = self._pending[i]
+        if other.get('type') == 'nb': break
+        if other.get('type') == 'cell' and other['data'][1] == index:
+          self._pending[i] = msg
+          return
+    self._pending.append(msg)
+
+  async def _delayed_flush(self):
+    await asyncio.sleep(self.flush_interval)
+    self._timer = None
+    try:
+      await self.flush()
+    except asyncio.CancelledError:
+      raise
+    except Exception:
+      logger.error(traceback.format_exc())
+
+  async def flush(self):
+    async with self._lock:
+      if not self._pending: return
+      batch, self._pending = self._pending, []
+      name = f"{time.time_ns():020d}-{self._id}-{self._seq:06d}.json"
+      self._seq += 1
+      # a json array: unlike json lines, a partially written batch can never be valid
+      await ensure_async(_write_batch)(self.fs, name, json.dumps(batch).encode())
+
+  async def emit(self, msg):
+    if msg is None or self._closed: return
+    self._add(msg)
+    if msg.get('type') == 'end':
+      if self._timer is not None:
+        self._timer.cancel()
+        self._timer = None
+      await self.flush()
+      if (msg.get('data') or {}).get('completed'):
+        # the results are in the notebook now, the events are no longer necessary
+        self._closed = True
+        await asyncio.sleep(self.cleanup_delay)
+        await clear_events(self.fs)
+    elif self._timer is None:
+      self._timer = asyncio.create_task(self._delayed_flush())
+
+  __call__ = emit
+
+async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_interval=5.0):
+  ''' Replay & follow the events in an event directory until an `end` event.
+
+  `is_complete` is an async callable used when there are no events, if it returns true
+   (the notebook was completely written & the events were cleaned up) we produce an `end`.
+
+  `None` is yielded when there was nothing new (e.g. to send keep-alives).
+  '''
+  seen = set()
+  last_complete_check = None
+  while True:
+    names = [name for name in await ensure_async(_list_batches)(fs) if name not in seen]
+    for name in names:
+      try:
+        batch = json.loads(await ensure_async(fs.cat_file)(name))
+      except (ValueError, FileNotFoundError):
+        # not completely written yet, we'll try again (in order) next time
+        break
+      seen.add(name)
+      for msg in batch:
+        yield msg
+        if msg.get('type') == 'end':
+          return
+    if not names and is_complete is not None:
+      now = time.monotonic()
+      if last_complete_check is None or now - last_complete_check >= complete_check_interval:
+        last_complete_check = now
+        if await is_complete():
+          yield dict(type='end', data=dict(completed=True))
+          return
+    yield None
+    await asyncio.sleep(poll_interval)
+
+async def relay(messages, emit):
+  ''' Relay messages from an executor to an emitter.
+
+  If the execution fails without ending the event stream itself (e.g. the job could not
+   be started), we end it so that viewers stop waiting.
+  '''
+  ended = errored = False
+  try:
+    async for msg in messages:
+      if msg is None: continue
+      if msg.get('type') == 'end': ended = True
+      elif msg.get('type') == 'error': errored = True
+      await emit(msg)
+  except asyncio.CancelledError:
+    if not ended:
+      with contextlib.suppress(Exception):
+        await emit(dict(type='error', data='The execution was cancelled.'))
+        await emit(dict(type='end'))
+    raise
+  except Exception:
+    logger.error(traceback.format_exc())
+    errored = True
+    await emit(dict(type='error', data='An unhandled executor error occurred, please try again later.'))
+  if errored and not ended:
+    await emit(dict(type='end'))

@@ -1,6 +1,6 @@
 <script>
   import auth from "@/lib/stores/keycloak_auth_store"
-  import { onMount } from "svelte"
+  import auth_headers from "@/utils/auth_headers"
 
   export let args
 
@@ -22,62 +22,75 @@
       state[file].full_filename !== undefined ? [...files, state[file].full_filename] : files, [])
     .join('\n')
 
-  let ctx
+  // in-progress uploads, so they can be aborted
+  let uploads = {}
 
-  // setup uploading event handlers
-  async function setup_upload(siofu) {
-    siofu.listenOnInput(fileField)
-    siofu.addEventListener('start', function (evt) {
-      evt.file.meta.auth = $auth.keycloak.token
-      state = {
-        ...(args.multiple ? state : {}),
-        [evt.file.name]: {
-          filename: evt.file.name,
-          striped: true,
-          bg: 'primary',
-          progress: 0,
-        }
+  function set_file_state(name, file_state) {
+    if (!(name in state)) return
+    state = { ...state, [name]: { ...state[name], ...file_state } }
+  }
+
+  // upload a file with the request body as its content, we use XHR for upload progress
+  async function upload(file) {
+    const name = file.name
+    state = {
+      ...(args.multiple ? state : {}),
+      [name]: {
+        filename: name,
+        striped: true,
+        bg: 'primary',
+        progress: 0,
       }
+    }
+    const headers = await auth_headers($auth)
+    const xhr = new XMLHttpRequest()
+    uploads[name] = xhr
+    xhr.open('POST', `${window._config.PREFIX}/upload?filename=${encodeURIComponent(name)}`)
+    for (const k in headers) xhr.setRequestHeader(k, headers[k])
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    xhr.upload.addEventListener('progress', (evt) => {
+      if (!evt.lengthComputable) return
+      set_file_state(name, { progress: ((evt.loaded / evt.total) * 100) | 0, animated: true })
     })
-    siofu.addEventListener('progress', function (evt) {
-      if (!(evt.file.name in state)) return
-      state = {
-        ...state,
-        [evt.file.name]: {
-          ...state[evt.file.name],
-          progress: ((evt.bytesLoaded / evt.file.size) * 100) | 0,
-          animated: true,
-        },
-      }
-    })
-    siofu.addEventListener('complete', function (evt) {
-      if (!(evt.file.name in state)) return
-      state = {
-        ...state,
-        [evt.file.name]: {
-          filename: evt.file.name,
-          full_filename: evt.detail.full_filename,
+    xhr.addEventListener('load', () => {
+      delete uploads[name]
+      if (xhr.status === 200) {
+        const { full_filename } = JSON.parse(xhr.responseText)
+        set_file_state(name, {
+          full_filename,
           progress: 100,
           bg: 'success',
           striped: false,
           animated: false,
-        }
-      }
-    })
-    siofu.addEventListener('error', function (evt) {
-      console.error(evt)
-      if (!(evt.file.name in state)) return
-      state = {
-        ...state,
-        [evt.file.name]: {
+        })
+      } else {
+        console.error(xhr.status, xhr.responseText)
+        set_file_state(name, {
           progress: 100,
-          bg: 'danger',
-          error: evt.error,
+          bg: 'error',
+          error: `${xhr.status} ${xhr.statusText}`,
           striped: false,
           animated: false,
-        },
+        })
       }
     })
+    xhr.addEventListener('error', () => {
+      delete uploads[name]
+      set_file_state(name, {
+        progress: 100,
+        bg: 'error',
+        error: 'Upload failed',
+        striped: false,
+        animated: false,
+      })
+    })
+    xhr.send(file)
+  }
+
+  function on_files(evt) {
+    for (const file of evt.target.files) upload(file)
+    // allow re-selecting the same file(s)
+    evt.target.value = ''
   }
 
   // trigger example download
@@ -126,13 +139,6 @@
     }
   }
 
-  onMount(async () => {
-    const { default: SocketIOFileUpload } = await import('socketio-file-upload')
-    const { default: socket } = await import('@/lib/socket')
-    const siofu = new SocketIOFileUpload(socket)
-    ctx = { socket, siofu }
-    await setup_upload(siofu)
-  })
 </script>
 
 <style>
@@ -166,6 +172,7 @@
         class="custom-file-input"
         id={args.name}
         multiple={args.multiple}
+        on:change={on_files}
       />
       <textarea
         class="hidden"
@@ -192,9 +199,9 @@
             class="btn btn-sm bg-danger text-white"
             on:click={() => {
               const { [id]: current, ...new_state } = state
-              if (current.progress !== 100) {
-                // TODO: abort
-                // ctx.siofu.abort(id, ctx.socket)
+              if (uploads[id] !== undefined) {
+                uploads[id].abort()
+                delete uploads[id]
               }
               state = new_state
             }}

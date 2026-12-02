@@ -56,7 +56,9 @@ class WESExecutor(AbstractExecutor):
       field.args['name']: field.to_cwl_value()
       for field in parse_fields_from_nbtemplate(env, self.nbtemplate, deep=True)
     })
-    inputs['s'] = job['url']
+    # the execution's storage:// is the root of the project (see `w`), events go alongside the outputs
+    from appyter.ext.events import events_url
+    inputs['s'] = events_url(job['session'], root='storage://appyter/')
     inputs['w'] = f"appyter/output/{job['session']}"
     return dict_merge(
       self.executor_options.get('params', {}),

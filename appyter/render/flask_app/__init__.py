@@ -27,16 +27,12 @@ def create_app(**kwargs):
   from flask import Flask, Blueprint
   from flask_cors import CORS
   #
-  from appyter.render.flask_app.socketio import socketio
   from appyter.render.flask_app.core import core
   import appyter.render.flask_app.static
   import appyter.render.flask_app.export
   import appyter.render.flask_app.upload
   import appyter.render.flask_app.execution
-  import appyter.render.flask_app.room_manager
   import appyter.render.flask_app.drs
-  if kwargs['debug']:
-    import appyter.render.flask_app.livereload
   #
   from appyter.context import get_env, find_blueprints
   from appyter.ext.urllib import join_slash
@@ -64,12 +60,12 @@ def create_app(**kwargs):
         raise web.HTTPFound(location=request.url)
     app.middlewares.append(error_handler)
   #
-  logger.info('Initializing socketio...')
-  socketio.attach(app, join_slash(config['PREFIX'], 'socket.io'))
-  @app.cleanup_ctx.append
-  async def initialize_socketio(app):
-    async with socketio:
-      yield
+  logger.info('Registering execution, event & upload handlers...')
+  appyter.render.flask_app.execution.register(app, config['PREFIX'])
+  appyter.render.flask_app.upload.register(app, config['PREFIX'])
+  if config['DEBUG']:
+    import appyter.render.flask_app.livereload
+    appyter.render.flask_app.livereload.register(app, config['PREFIX'])
   #
   logger.info('Initializing flask...')
   flask_app = Flask(__name__, static_url_path=None, static_folder=None)

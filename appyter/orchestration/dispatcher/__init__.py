@@ -9,7 +9,6 @@ def create_app(**kwargs):
   from aiohttp import web
   #
   from appyter.orchestration.dispatcher.core import create_core
-  from appyter.orchestration.dispatcher.socketio import socketio
   from appyter.ext.urllib import join_slash
   #
   logger.info('Initializing aiohttp...')
@@ -39,9 +38,6 @@ def create_app(**kwargs):
     app.add_subapp(config['PREFIX'], core)
   else:
     app = core
-  #
-  logger.info('Initializing socketio...')
-  socketio.attach(app, join_slash(app['config']['PREFIX'], 'socket.io'))
   #
   return app
 
