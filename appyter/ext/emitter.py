@@ -6,7 +6,8 @@ logger = logging.getLogger(__name__)
 def json_emitter_factory(output):
   async def json_emitter(obj):
     import json
-    print(json.dumps(obj), file=output)
+    # flushed: whoever reads this (e.g. the subprocess & docker executors) is following progress
+    print(json.dumps(obj), file=output, flush=True)
   return json_emitter
 
 @contextlib.asynccontextmanager
