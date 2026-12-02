@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 from aiohttp import web
 
-from appyter.ext.events import events_url, events_fs, clear_events, read_events, relay
+from appyter.ext.events import events_url, events_fs, clear_events, read_events, relay, execution_log_state, write_events
 from appyter.ext.emitter import url_to_emitter
 from appyter.ext.uuid import sanitize_sha1sum, generate_uuid
 from appyter.ext.urllib import URI
@@ -67,6 +67,38 @@ def _execution_state(storage, instance_id, ipynb):
   elif 'started' in nbexecute: return 'started'
   else: return 'pending'
 
+def _started_long_ago(storage, instance_id, ipynb):
+  ''' Whether an execution without any events (e.g. from before event logs) started long enough
+  ago that it would have written some if it were still running
+  '''
+  import datetime
+  from appyter.ext.events import STALE_TIMEOUT
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  from appyter.parse.nb import nb_from_ipynb_io
+  with url_to_chroot_fs(str(URI(storage).join('output', instance_id))) as fs:
+    with fs.open(ipynb, 'r') as fr:
+      nb = nb_from_ipynb_io(fr)
+  started = nb.metadata.get('appyter', {}).get('nbexecute', {}).get('started')
+  try:
+    started = datetime.datetime.fromisoformat(started)
+  except (TypeError, ValueError):
+    return True
+  return (datetime.datetime.now(datetime.timezone.utc) - started).total_seconds() > 2 * STALE_TIMEOUT
+
+def _reset_execution(storage, instance_id, ipynb):
+  ''' Allow a failed execution (one which started but never completed) to be executed again
+  '''
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  from appyter.parse.nb import nb_from_ipynb_io, nb_to_ipynb_io
+  with url_to_chroot_fs(str(URI(storage).join('output', instance_id))) as fs:
+    with fs.open(ipynb, 'r') as fr:
+      nb = nb_from_ipynb_io(fr)
+    nbexecute = nb.metadata.get('appyter', {}).pop('nbexecute', None)
+    if nbexecute and 'completed' in nbexecute:
+      raise RuntimeError('Refusing to reset a completed execution')
+    with fs.open(ipynb, 'w') as fw:
+      nb_to_ipynb_io(nb, fw)
+
 async def _execute(data, instance_id, storage, fallback_executor):
   config = data['_config']
   async def messages():
@@ -112,10 +144,19 @@ async def execute(request):
       except:
         logger.warning(traceback.format_exc())
     #
-    if state != 'pending':
+    if state == 'completed':
       return web.json_response(dict(_id=instance_id, status=state), status=200)
-    # events from a previous attempt (e.g. one which failed to start)
-    await clear_events(events_fs(storage, instance_id))
+    # an execution which isn't complete may be in progress elsewhere (e.g. queued or running
+    #  in a job), or may have failed (e.g. the process running it died): its event log tells us
+    fs = events_fs(storage, instance_id)
+    log_state = await execution_log_state(fs)
+    if log_state == 'active' or (state == 'started' and log_state == 'none' and not await asyncio.to_thread(_started_long_ago, storage, instance_id, os.path.basename(data['_config']['IPYNB']))):
+      return web.json_response(dict(_id=instance_id, status='running'), status=202)
+    if state == 'started':
+      logger.info(f"{instance_id}: resubmitting failed execution ({log_state})")
+      await asyncio.to_thread(_reset_execution, storage, instance_id, os.path.basename(data['_config']['IPYNB']))
+    # events from a previous attempt (e.g. one which failed)
+    await clear_events(fs)
     task = asyncio.create_task(_execute(data, instance_id, storage, request.app['executor']))
   except:
     del _executions[instance_id]
@@ -142,9 +183,13 @@ async def events(request):
     'X-Accel-Buffering': 'no',
   })
   await response.prepare(request)
+  fs = events_fs(storage, instance_id)
+  async def on_stale(*failure):
+    # recorded in the log so that every viewer sees it, and the execution can be resubmitted
+    await write_events(fs, *failure)
   last_write = time.monotonic()
   try:
-    async for msg in read_events(events_fs(storage, instance_id), is_complete=is_complete):
+    async for msg in read_events(fs, is_complete=is_complete, on_stale=on_stale):
       if msg is not None:
         await response.write(f"data: {json.dumps(msg)}\n\n".encode())
         last_write = time.monotonic()

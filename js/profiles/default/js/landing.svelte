@@ -152,8 +152,9 @@
         pagehit_type = 'execute'
       } else {
         if (value.metadata.appyter.nbexecute.completed === undefined) {
-          // Notebook started but hasn't completed
-          await connect(false)
+          // Notebook started but hasn't completed: the server joins us to the execution,
+          //  or resubmits it if it failed (e.g. the process running it died)
+          await connect(true)
           await tick()
           status = 'Notebook is currently executing, joining session...'
           statusBg = 'primary'

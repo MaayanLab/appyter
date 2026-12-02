@@ -8,15 +8,22 @@ The events of an execution are written to `events/{instance_id}/` in storage as 
 
 Readers list the directory and replay batches in name order (names start with a timestamp).
 
+Writers which are quiet for a while write a heartbeat, so readers can tell a long-running
+ (silent) cell from an execution nobody is reporting on anymore (e.g. the process running or
+ coordinating it died): when there's been nothing new for `STALE_TIMEOUT` seconds, the
+ execution is considered failed.
+
 Event messages are `{ 'type': ..., 'data': ... }` with the types:
-  nb        the full notebook (at the start of the execution)
-  cell      [cell, cell_index], an updated cell
-  status    a status message
-  progress  the index of the cell being executed
-  error     an error message
-  end       no more events will follow, `data.completed` is true when the
-              executed notebook has been completely written to storage
+  nb         the full notebook (at the start of the execution)
+  cell       [cell, cell_index], an updated cell
+  status     a status message
+  progress   the index of the cell being executed
+  error      an error message
+  heartbeat  the writer is alive (not relayed to viewers)
+  end        no more events will follow, `data.completed` is true when the
+               executed notebook has been completely written to storage
 '''
+import os
 import json
 import time
 import uuid
@@ -29,6 +36,12 @@ logger = logging.getLogger(__name__)
 
 from appyter.ext.asyncio.helpers import ensure_async
 
+# how long a writer can be quiet before it writes a heartbeat
+HEARTBEAT_INTERVAL = float(os.environ.get('APPYTER_EVENTS_HEARTBEAT_INTERVAL', 30))
+# how long without anything new (not even a heartbeat) before an execution is considered failed
+STALE_TIMEOUT = float(os.environ.get('APPYTER_EVENTS_STALE_TIMEOUT', 120))
+FAILURE_MESSAGE = 'Our servers experienced an error, please try again later.'
+
 def events_url(instance_id, root='storage://'):
   ''' The url (relative to storage) where an instance's events are written
   '''
@@ -40,6 +53,16 @@ def events_fs(storage, instance_id):
   from appyter.ext.urllib import URI
   from appyter.ext.fsspec.core import url_to_chroot_fs
   return url_to_chroot_fs(str(URI(storage).join('events', instance_id)))
+
+def url_to_events_fs(url, storage=None):
+  ''' A filesystem rooted at an events url (storage://events/{instance_id}/),
+  `storage` resolves `storage://` explicitly, otherwise the registered storage is used
+  '''
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  if storage is not None and url.startswith('storage://'):
+    from appyter.ext.urllib import URI
+    return url_to_chroot_fs(str(URI(storage).join(url[len('storage://'):])))
+  return url_to_chroot_fs(url)
 
 def _write_batch(fs, name, content):
   try: fs.makedirs('', exist_ok=True)
@@ -70,33 +93,94 @@ def _remove(fs):
 async def clear_events(fs):
   await ensure_async(_remove)(fs)
 
+def _batch_time(name):
+  ''' The (writer's) time a batch was written, in seconds since the epoch
+  '''
+  try: return int(name.split('-', 1)[0]) / 1e9
+  except ValueError: return None
+
+async def execution_log_state(fs, stale_timeout=None):
+  ''' Summarize an event log (e.g. to decide whether an execution can be resubmitted):
+  none     there are no events
+  ended    the last event ended the stream, without the notebook being complete
+  stale    nothing was written for (twice) `stale_timeout`, judged by the batch names
+            (i.e. the writers' clocks, hence the extra margin)
+  active   otherwise
+  '''
+  if stale_timeout is None: stale_timeout = STALE_TIMEOUT
+  names = await ensure_async(_list_batches)(fs)
+  if not names: return 'none'
+  try:
+    last_batch = json.loads(await ensure_async(fs.cat_file)(names[-1]))
+  except (ValueError, FileNotFoundError):
+    last_batch = []
+  if any(msg.get('type') == 'end' and not (msg.get('data') or {}).get('completed') for msg in last_batch):
+    return 'ended'
+  written = _batch_time(names[-1])
+  if written is not None and time.time() - written > 2 * stale_timeout:
+    return 'stale'
+  return 'active'
+
+async def write_events(fs, *msgs):
+  ''' Write a batch of events immediately (e.g. to report a failure)
+  '''
+  writer = EventLogWriter(fs, heartbeat_interval=None)
+  for msg in msgs: writer._add(msg)
+  await writer.flush()
+
 class EventLogWriter:
   ''' Write events to an event directory in batches.
 
   Events are flushed at most every `flush_interval` seconds, successive updates to the same
    cell within a batch are coalesced (cells are re-emitted in full on every output).
+  While the writer is open, it writes a heartbeat if it was quiet for `heartbeat_interval`.
   Once the notebook is completely written (an `end` event with `completed`), the event
    directory is removed after `cleanup_delay` seconds, giving readers a chance to see it.
   '''
-  def __init__(self, fs, flush_interval=1.0, cleanup_delay=5.0):
+  def __init__(self, fs, flush_interval=1.0, cleanup_delay=5.0, heartbeat_interval=HEARTBEAT_INTERVAL):
     self.fs = fs
     self.flush_interval = flush_interval
     self.cleanup_delay = cleanup_delay
+    self.heartbeat_interval = heartbeat_interval
     self._id = uuid.uuid4().hex[:8]
     self._seq = 0
     self._pending = []
     self._lock = asyncio.Lock()
     self._timer = None
+    self._heartbeat = None
+    self._last_write = time.monotonic()
     self._closed = False
 
   async def __aenter__(self):
+    if self.heartbeat_interval:
+      self._heartbeat = asyncio.create_task(self._heartbeats())
     return self
 
   async def __aexit__(self, *args):
+    self._stop_heartbeats()
     if self._timer is not None:
       self._timer.cancel()
       self._timer = None
     await self.flush()
+
+  def _stop_heartbeats(self):
+    if self._heartbeat is not None:
+      self._heartbeat.cancel()
+      self._heartbeat = None
+
+  async def _heartbeats(self):
+    while True:
+      await asyncio.sleep(max(0.1, self._last_write + self.heartbeat_interval - time.monotonic()))
+      if self._closed: return
+      if time.monotonic() - self._last_write >= self.heartbeat_interval:
+        try:
+          self._add(dict(type='heartbeat'))
+          await self.flush()
+        except asyncio.CancelledError:
+          raise
+        except Exception:
+          logger.warning(traceback.format_exc())
+          self._last_write = time.monotonic() # try again later
 
   def _add(self, msg):
     if msg.get('type') == 'cell':
@@ -127,11 +211,14 @@ class EventLogWriter:
       self._seq += 1
       # a json array: unlike json lines, a partially written batch can never be valid
       await ensure_async(_write_batch)(self.fs, name, json.dumps(batch).encode())
+      self._last_write = time.monotonic()
 
   async def emit(self, msg):
     if msg is None or self._closed: return
     self._add(msg)
     if msg.get('type') == 'end':
+      # nothing (but maybe a late error) follows an end, no more heartbeats
+      self._stop_heartbeats()
       if self._timer is not None:
         self._timer.cancel()
         self._timer = None
@@ -146,7 +233,7 @@ class EventLogWriter:
 
   __call__ = emit
 
-async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_interval=5.0, complete_grace=30.0):
+async def read_events(fs, is_complete=None, on_stale=None, poll_interval=1.0, complete_check_interval=5.0, complete_grace=30.0, stale_timeout=None):
   ''' Replay & follow the events in an event directory until an `end` event.
 
   `is_complete` is an async callable checked (at most every `complete_check_interval` seconds)
@@ -156,11 +243,19 @@ async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_in
   - the event directory is gone (it was cleaned up, or this is a late viewer), or
   - `complete_grace` seconds have passed without one (e.g. the writer died before ending it)
 
+  If nothing new (not even a heartbeat) is written for `stale_timeout` seconds and the notebook
+   isn't complete, nobody is reporting on the execution anymore (e.g. the process running it
+   died): we report a failure. `on_stale` is an async callable which records it in the log
+   (so every viewer sees it, and the execution can be resubmitted), we follow it from there.
+
   `None` is yielded when there was nothing new (e.g. to send keep-alives).
   '''
+  if stale_timeout is None: stale_timeout = STALE_TIMEOUT
   seen = set()
   last_complete_check = None
   complete_since = None
+  last_activity = time.monotonic()
+  stale_reported = False
   while True:
     listing = await ensure_async(_list_batches)(fs)
     names = [name for name in listing if name not in seen]
@@ -171,12 +266,14 @@ async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_in
         # not completely written yet, we'll try again (in order) next time
         break
       seen.add(name)
+      last_activity = time.monotonic()
       for msg in batch:
+        if msg.get('type') == 'heartbeat': continue
         yield msg
         if msg.get('type') == 'end':
           return
+    now = time.monotonic()
     if not names and is_complete is not None:
-      now = time.monotonic()
       if complete_since is None and (last_complete_check is None or now - last_complete_check >= complete_check_interval):
         last_complete_check = now
         if await is_complete():
@@ -184,6 +281,20 @@ async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_in
       if complete_since is not None and (not listing or now - complete_since >= complete_grace):
         yield dict(type='end', data=dict(completed=True))
         return
+    if not names and complete_since is None and not stale_reported and now - last_activity >= stale_timeout:
+      logger.warning(f"no events for {now - last_activity:.0f}s, the execution is considered failed")
+      failure = [dict(type='error', data=FAILURE_MESSAGE), dict(type='end', data=dict(completed=False, failed=True))]
+      if on_stale is not None:
+        try:
+          await on_stale(*failure)
+          stale_reported = True
+          continue # we'll pick it up from the log
+        except asyncio.CancelledError:
+          raise
+        except Exception:
+          logger.warning(traceback.format_exc())
+      for msg in failure: yield msg
+      return
     yield None
     await asyncio.sleep(poll_interval)
 
@@ -191,7 +302,7 @@ async def relay(messages, emit):
   ''' Relay messages from an executor to an emitter.
 
   If the execution fails without ending the event stream itself (e.g. the job could not
-   be started), we end it so that viewers stop waiting.
+   be started, or the process running it died), we end it so that viewers stop waiting.
   '''
   ended = errored = False
   try:
