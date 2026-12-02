@@ -1,19 +1,13 @@
 import fsspec
 
-from appyter.ext.fsspec.writecache import WriteCacheFileSystem
-fsspec.register_implementation('writecache', WriteCacheFileSystem)
+# implementations are registered by name so they're only imported when used
+#  (e.g. s3fs pulls in botocore, aiobotocore & httpx)
+fsspec.register_implementation('writecache', 'appyter.ext.fsspec.writecache.WriteCacheFileSystem', clobber=True)
+fsspec.register_implementation('chroot', 'appyter.ext.fsspec.chroot.ChrootFileSystem', clobber=True)
+fsspec.register_implementation('sbfs', 'appyter.ext.fsspec.sbfs.SBFSFileSystem', clobber=True)
+fsspec.register_implementation('drs', 'appyter.ext.fsspec.drs.DRSFileSystem', clobber=True)
 
-from appyter.ext.fsspec.chroot import ChrootFileSystem
-fsspec.register_implementation('chroot', ChrootFileSystem)
-
-from appyter.ext.fsspec.sbfs import SBFSFileSystem
-fsspec.register_implementation('sbfs', SBFSFileSystem)
-
-from appyter.ext.fsspec.drs import DRSFileSystem
-fsspec.register_implementation('drs', DRSFileSystem)
-
-try:
-  from appyter.ext.fsspec.s3fs import S3FileSystemEx
-  fsspec.register_implementation('s3', S3FileSystemEx)
-except ImportError:
-  pass
+import importlib.util
+if importlib.util.find_spec('s3fs') is not None:
+  fsspec.register_implementation('s3', 'appyter.ext.fsspec.s3fs.S3FileSystemEx', clobber=True,
+    errtxt='Install s3fs to access s3 (pip install appyter[production])')
