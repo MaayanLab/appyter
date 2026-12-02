@@ -2,6 +2,7 @@
 '''
 import io
 import shutil
+import tempfile
 import zipfile
 from flask import request, current_app, send_file, abort
 
@@ -32,15 +33,20 @@ def export(path):
         elif format == 'zip':
           metadata = nb.get('metadata', {}).get('appyter', {})
           files = metadata.get('nbexecute', {}).get('files', metadata.get('nbconstruct', {}).get('files', {}))
-          with url_to_chroot_fs('memory://') as tmp_fs:
-            with tmp_fs.open('output.zip', 'wb') as fw:
-              with zipfile.ZipFile(fw, 'a', zipfile.ZIP_DEFLATED, False) as zf:
-                for f, b in get_base_files().items():
-                  zf.writestr(f, b)
-                for f in (nbpath, *files):
-                  if data_fs.exists(f):
-                    with data_fs.open(f, 'rb') as fr:
-                      with zf.open(f, 'w') as zfw:
-                        shutil.copyfileobj(fr, zfw)
-            return send_file(tmp_fs.open('output.zip', 'rb'), mimetype='application/zip', as_attachment=True, download_name='output.zip')
+          # an anonymous temporary file on disk, removed when send_file closes it after the response
+          tmp = tempfile.TemporaryFile()
+          try:
+            with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, False) as zf:
+              for f, b in get_base_files().items():
+                zf.writestr(f, b)
+              for f in (nbpath, *files):
+                if data_fs.exists(f):
+                  with data_fs.open(f, 'rb') as fr:
+                    with zf.open(f, 'w') as zfw:
+                      shutil.copyfileobj(fr, zfw)
+            tmp.seek(0)
+          except:
+            tmp.close()
+            raise
+          return send_file(tmp, mimetype='application/zip', as_attachment=True, download_name='output.zip')
   abort(404)

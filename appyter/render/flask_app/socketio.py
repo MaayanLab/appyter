@@ -1,10 +1,25 @@
 import uuid
+import traceback
 import logging
 logger = logging.getLogger(__name__)
 
 from appyter.ext.socketio import AsyncServer
 
 socketio = AsyncServer(async_mode='aiohttp', cors_allowed_origins=[])
+
+# socketio only supports one handler per event, so we dispatch disconnects to all registered handlers
+_disconnect_handlers = []
+def on_disconnect(handler):
+  _disconnect_handlers.append(handler)
+  return handler
+
+@socketio.on('disconnect')
+async def _disconnect(sid, *args):
+  for handler in _disconnect_handlers:
+    try:
+      await handler(sid)
+    except Exception:
+      logger.error(traceback.format_exc())
 
 @socketio.on('connect')
 async def _(sid, environ):

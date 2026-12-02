@@ -7,7 +7,7 @@ import contextlib
 import logging
 logger = logging.getLogger(__name__)
 
-from appyter.render.flask_app.socketio import socketio
+from appyter.render.flask_app.socketio import socketio, on_disconnect
 
 rooms = {}
 
@@ -78,7 +78,7 @@ async def forward(client_sid, data):
   if data['to'] in rooms:
     rooms[data['to']]['messages'].append(data)
 
-@socketio.on('disconnect')
+@on_disconnect
 async def _(client_sid):
   for room in socketio.rooms(client_sid):
     await remove_client_from_room(room, client_sid)
