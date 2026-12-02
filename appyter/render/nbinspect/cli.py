@@ -1,6 +1,11 @@
 from appyter.cli import cli
-from click_default_group import DefaultGroup
+from appyter.ext.click import LazyDefaultGroup
 
-@cli.group(cls=DefaultGroup, default='nbtemplate-json', help='Serialize various formats from appyter inspection')
+@cli.group(cls=LazyDefaultGroup, default='nbtemplate-json', help='Serialize various formats from appyter inspection', lazy_commands={
+  'cwl': 'appyter.render.nbinspect.cwl',
+  'jsonschema': 'appyter.render.nbinspect.jsonschema',
+  'nbtemplate-json': 'appyter.render.nbinspect.nbtemplate_json',
+  'openapi': 'appyter.render.nbinspect.openapi',
+})
 def nbinspect():
   pass
