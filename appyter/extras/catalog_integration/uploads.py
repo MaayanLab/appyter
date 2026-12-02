@@ -1,5 +1,5 @@
 from dataclasses import dataclass, asdict
-from appyter.extras.catalog_integration.postgrest import postgrest_url
+from appyter.extras.catalog_integration.postgrest import postgrest_url, postgrest_rpc
 
 @dataclass(frozen=True,)
 class FileInfo:
@@ -8,18 +8,7 @@ class FileInfo:
   metadata: dict = None
 
 async def add_file(data: FileInfo, auth=None, config=None):
-  import aiohttp
-  async with aiohttp.ClientSession(
-    headers={
-      'Authorization': f"Bearer {auth}",
-    } if auth else {},
-    raise_for_status=True,
-  ) as session:
-    async with session.post(
-      postgrest_url(config, 'rpc/add_file'),
-      json=asdict(data),
-    ) as res:
-      return await res.json()
+  return await postgrest_rpc('add_file', asdict(data), auth=auth, config=config)
 
 async def list_files(auth=None, config=None):
   if not auth: raise PermissionError
