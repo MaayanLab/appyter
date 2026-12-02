@@ -8,10 +8,12 @@ The events of an execution are written to `events/{instance_id}/` in storage as 
 
 Readers list the directory and replay batches in name order (names start with a timestamp).
 
-Writers which are quiet for a while write a heartbeat, so readers can tell a long-running
+While they're open, writers which are quiet for a while overwrite their own heartbeat object
+ (`heartbeat-{writer}`, an object store write is atomic), so readers can tell a long-running
  (silent) cell from an execution nobody is reporting on anymore (e.g. the process running or
- coordinating it died): when there's been nothing new for `STALE_TIMEOUT` seconds, the
- execution is considered failed.
+ coordinating it died). Readers notice heartbeats by their changing modification time/etag in
+ the listings they already make: when there's been nothing new (no batch, no heartbeat) for
+ `STALE_TIMEOUT` seconds, the execution is considered failed.
 
 Event messages are `{ 'type': ..., 'data': ... }` with the types:
   nb         the full notebook (at the start of the execution)
@@ -19,7 +21,6 @@ Event messages are `{ 'type': ..., 'data': ... }` with the types:
   status     a status message
   progress   the index of the cell being executed
   error      an error message
-  heartbeat  the writer is alive (not relayed to viewers)
   end        no more events will follow, `data.completed` is true when the
                executed notebook has been completely written to storage
 '''
@@ -70,17 +71,56 @@ def _write_batch(fs, name, content):
   with fs.open(name, 'wb') as fw:
     fw.write(content)
 
+HEARTBEAT_PREFIX = 'heartbeat-'
+
+def _info_version(info):
+  ''' Something which changes whenever an object is overwritten, if the listing tells us
+  '''
+  for key in ('ETag', 'etag', 'LastModified', 'last_modified', 'mtime', 'created'):
+    if info.get(key) is not None:
+      return (key, str(info[key]), info.get('size'))
+  return None
+
+def _info_time(info):
+  ''' When an object was last written (in seconds since the epoch), if the listing tells us
+  '''
+  import datetime
+  for key in ('LastModified', 'last_modified', 'mtime'):
+    value = info.get(key)
+    if isinstance(value, datetime.datetime): return value.timestamp()
+    if isinstance(value, (int, float)): return float(value)
+  return None
+
 # listings are always refreshed: filesystems like s3fs cache them for the lifetime of the
 #  (shared) filesystem instance, which would hide batches written by other processes
-def _list_batches(fs):
+def _list(fs):
+  ''' Returns (sorted batch names, { heartbeat name: info })
+  '''
   try:
-    return sorted(
-      name
-      for name in map(posixpath.basename, fs.ls('', detail=False, refresh=True))
-      if name.endswith('.json')
-    )
+    infos = fs.ls('', detail=True, refresh=True)
   except FileNotFoundError:
-    return []
+    return [], {}
+  batches, heartbeats = [], {}
+  for info in infos:
+    name = posixpath.basename(info['name'])
+    if name.endswith('.json'): batches.append(name)
+    elif name.startswith(HEARTBEAT_PREFIX): heartbeats[name] = info
+  return sorted(batches), heartbeats
+
+def _list_batches(fs):
+  return _list(fs)[0]
+
+def _heartbeat_versions(fs, heartbeats):
+  ''' The version of each heartbeat, read from the objects themselves if listings don't say
+  '''
+  versions = {}
+  for name, info in heartbeats.items():
+    version = _info_version(info)
+    if version is None:
+      try: version = ('content', fs.cat_file(name))
+      except FileNotFoundError: continue
+    versions[name] = version
+  return versions
 
 def _remove(fs):
   try:
@@ -103,21 +143,25 @@ async def execution_log_state(fs, stale_timeout=None):
   ''' Summarize an event log (e.g. to decide whether an execution can be resubmitted):
   none     there are no events
   ended    the last event ended the stream, without the notebook being complete
-  stale    nothing was written for (twice) `stale_timeout`, judged by the batch names
-            (i.e. the writers' clocks, hence the extra margin)
+  stale    nothing was written for (twice) `stale_timeout`, judged by the batch names (the
+            writers' clocks) & heartbeats' modification times (the store's clock), hence the margin
   active   otherwise
   '''
   if stale_timeout is None: stale_timeout = STALE_TIMEOUT
-  names = await ensure_async(_list_batches)(fs)
-  if not names: return 'none'
-  try:
-    last_batch = json.loads(await ensure_async(fs.cat_file)(names[-1]))
-  except (ValueError, FileNotFoundError):
-    last_batch = []
-  if any(msg.get('type') == 'end' and not (msg.get('data') or {}).get('completed') for msg in last_batch):
-    return 'ended'
-  written = _batch_time(names[-1])
-  if written is not None and time.time() - written > 2 * stale_timeout:
+  names, heartbeats = await ensure_async(_list)(fs)
+  if not names and not heartbeats: return 'none'
+  if names:
+    try:
+      last_batch = json.loads(await ensure_async(fs.cat_file)(names[-1]))
+    except (ValueError, FileNotFoundError):
+      last_batch = []
+    if any(msg.get('type') == 'end' and not (msg.get('data') or {}).get('completed') for msg in last_batch):
+      return 'ended'
+  written = [t for t in (
+    *((_batch_time(names[-1]),) if names else ()),
+    *map(_info_time, heartbeats.values()),
+  ) if t is not None]
+  if written and time.time() - max(written) > 2 * stale_timeout:
     return 'stale'
   return 'active'
 
@@ -133,7 +177,8 @@ class EventLogWriter:
 
   Events are flushed at most every `flush_interval` seconds, successive updates to the same
    cell within a batch are coalesced (cells are re-emitted in full on every output).
-  While the writer is open, it writes a heartbeat if it was quiet for `heartbeat_interval`.
+  While the writer is open, it overwrites its heartbeat object if it was quiet for
+   `heartbeat_interval`, the object is removed when the writer is closed.
   Once the notebook is completely written (an `end` event with `completed`), the event
    directory is removed after `cleanup_delay` seconds, giving readers a chance to see it.
   '''
@@ -148,6 +193,8 @@ class EventLogWriter:
     self._lock = asyncio.Lock()
     self._timer = None
     self._heartbeat = None
+    self._heartbeat_name = f"{HEARTBEAT_PREFIX}{self._id}"
+    self._heartbeat_written = False
     self._last_write = time.monotonic()
     self._closed = False
 
@@ -162,6 +209,22 @@ class EventLogWriter:
       self._timer.cancel()
       self._timer = None
     await self.flush()
+    await self._remove_heartbeat()
+
+  async def _remove_heartbeat(self):
+    if not self._heartbeat_written: return
+    self._heartbeat_written = False
+    def remove():
+      try: self.fs.rm(self._heartbeat_name)
+      except FileNotFoundError: pass
+      # if it was the last thing in the (cleaned up) directory
+      try:
+        if not self.fs.ls('', detail=False, refresh=True): self.fs.rmdir('')
+      except (FileNotFoundError, OSError): pass
+    try:
+      await ensure_async(remove)()
+    except Exception:
+      logger.warning(traceback.format_exc())
 
   def _stop_heartbeats(self):
     if self._heartbeat is not None:
@@ -174,13 +237,15 @@ class EventLogWriter:
       if self._closed: return
       if time.monotonic() - self._last_write >= self.heartbeat_interval:
         try:
-          self._add(dict(type='heartbeat'))
-          await self.flush()
+          async with self._lock:
+            # overwritten every time (the content changes so that its etag does too)
+            await ensure_async(_write_batch)(self.fs, self._heartbeat_name, str(time.time_ns()).encode())
+            self._heartbeat_written = True
         except asyncio.CancelledError:
           raise
         except Exception:
           logger.warning(traceback.format_exc())
-          self._last_write = time.monotonic() # try again later
+        self._last_write = time.monotonic()
 
   def _add(self, msg):
     if msg.get('type') == 'cell':
@@ -228,6 +293,7 @@ class EventLogWriter:
         self._closed = True
         await asyncio.sleep(self.cleanup_delay)
         await clear_events(self.fs)
+        self._heartbeat_written = False
     elif self._timer is None:
       self._timer = asyncio.create_task(self._delayed_flush())
 
@@ -243,7 +309,7 @@ async def read_events(fs, is_complete=None, on_stale=None, poll_interval=1.0, co
   - the event directory is gone (it was cleaned up, or this is a late viewer), or
   - `complete_grace` seconds have passed without one (e.g. the writer died before ending it)
 
-  If nothing new (not even a heartbeat) is written for `stale_timeout` seconds and the notebook
+  If nothing new (no batch, no heartbeat) is written for `stale_timeout` seconds and the notebook
    isn't complete, nobody is reporting on the execution anymore (e.g. the process running it
    died): we report a failure. `on_stale` is an async callable which records it in the log
    (so every viewer sees it, and the execution can be resubmitted), we follow it from there.
@@ -256,8 +322,15 @@ async def read_events(fs, is_complete=None, on_stale=None, poll_interval=1.0, co
   complete_since = None
   last_activity = time.monotonic()
   stale_reported = False
+  heartbeat_versions = {}
   while True:
-    listing = await ensure_async(_list_batches)(fs)
+    listing, heartbeats = await ensure_async(_list)(fs)
+    if heartbeats:
+      versions = await ensure_async(_heartbeat_versions)(fs, heartbeats)
+      if any(heartbeat_versions.get(name) != version for name, version in versions.items()):
+        # a writer is (still) alive
+        last_activity = time.monotonic()
+      heartbeat_versions = versions
     names = [name for name in listing if name not in seen]
     for name in names:
       try:
@@ -268,7 +341,6 @@ async def read_events(fs, is_complete=None, on_stale=None, poll_interval=1.0, co
       seen.add(name)
       last_activity = time.monotonic()
       for msg in batch:
-        if msg.get('type') == 'heartbeat': continue
         yield msg
         if msg.get('type') == 'end':
           return
