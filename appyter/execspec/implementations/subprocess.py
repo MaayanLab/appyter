@@ -25,7 +25,6 @@ class SubprocessExecutor(AbstractExecutor):
       job['ipynb'],
       stderr=sys.stderr,
       env=dict(
-        os.environ,
         { k: v for k, v in os.environ.items() if not k.startswith('APPYTER_') },
         PYTHONPATH=':'.join(sys.path),
       ),
