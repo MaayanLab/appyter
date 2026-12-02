@@ -25,7 +25,7 @@ class FakeExecutor(AbstractExecutor):
 register_implementation('fake', FakeExecutor)
 
 def job(id, image='a', **kwargs):
-  return dict(id=id, executor=f"fake::{image}", url='file:///dev/null', storage='memory://', **kwargs)
+  return dict(dict(id=id, executor=f"fake::{image}", url='file:///dev/null', storage='memory://'), **kwargs)
 
 async def _with_dispatcher(test, **config):
   RUNS.clear()
@@ -121,3 +121,44 @@ def test_shutdown_doesnt_wait_for_the_queue():
   start = time.monotonic()
   asyncio.run(_with_dispatcher(test))
   assert time.monotonic() - start < 5
+
+def _notebook_fs(job):
+  from appyter.ext.urllib import URI
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  return url_to_chroot_fs(str(URI(job['storage']).join(job['cwd'])))
+
+def _write_notebook(job, **nbexecute):
+  import nbformat
+  nb = nbformat.v4.new_notebook()
+  nb.metadata['appyter'] = dict(nbconstruct={}, **(dict(nbexecute=nbexecute) if nbexecute else {}))
+  with _notebook_fs(job) as fs:
+    with fs.open(job['ipynb'], 'w') as fw:
+      nbformat.write(nb, fw)
+
+def test_retry_after_the_job_finished():
+  ''' A retried submission arriving after its notebook was executed (according to storage)
+  doesn't execute it again
+  '''
+  import uuid
+  quick = job('quick', storage=f'memory://{uuid.uuid4().hex}', cwd='output/quick', ipynb='quick.ipynb')
+  _write_notebook(quick)
+  async def test(client):
+    assert await submit(client, quick) == 1
+    assert await wait_until_idle(client)
+    # (what nbexecute would have written)
+    _write_notebook(quick, started='2026-01-01T00:00:00+00:00', completed='2026-01-01T00:00:01+00:00')
+    assert await submit(client, quick) == 0
+    await asyncio.sleep(0.3)
+    assert [e for e, i, *_ in RUNS if i == 'quick'] == ['start', 'end']
+  asyncio.run(_with_dispatcher(test))
+
+def test_unexecuted_notebook_is_queued():
+  ''' e.g. a previous attempt failed before the notebook started executing '''
+  import uuid
+  pending = job('pending', storage=f'memory://{uuid.uuid4().hex}', cwd='output/pending', ipynb='pending.ipynb')
+  _write_notebook(pending)
+  async def test(client):
+    assert await submit(client, pending) == 1
+    assert await wait_until_idle(client)
+    assert started('pending')
+  asyncio.run(_with_dispatcher(test))

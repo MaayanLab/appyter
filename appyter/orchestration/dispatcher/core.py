@@ -8,6 +8,24 @@ logger = logging.getLogger(__name__)
 
 routes = web.RouteTableDef()
 
+def _already_executed(job):
+  ''' Whether the job's notebook was already executed (or is executing), according to storage
+  '''
+  from appyter.ext.urllib import URI
+  from appyter.ext.fsspec.core import url_to_chroot_fs
+  from appyter.parse.nb import nb_from_ipynb_io
+  if not all(job.get(k) for k in ('storage', 'cwd', 'ipynb')): return False
+  try:
+    with url_to_chroot_fs(str(URI(job['storage']).join(job['cwd']))) as fs:
+      with fs.open(job['ipynb'], 'r') as fr:
+        nb = nb_from_ipynb_io(fr)
+  except FileNotFoundError:
+    return False
+  except Exception:
+    logger.warning(f"couldn't check whether {job.get('id')} was already executed: {traceback.format_exc()}")
+    return False
+  return 'started' in nb.get('metadata', {}).get('appyter', {}).get('nbexecute', {})
+
 def _now():
   return datetime.datetime.now().replace(tzinfo=datetime.timezone.utc).isoformat()
 
@@ -40,13 +58,18 @@ async def on_get(request):
 
 @routes.post('/')
 async def on_submit(request):
-  ''' Queue a job, returns its position in the queue.
-  Submissions are idempotent: a job which is already known (e.g. a retried submission whose
-   response was lost) isn't queued again.
+  ''' Queue a job, returns its position in the queue (0 if it was already executed).
+  Submissions are idempotent: a job which is already queued or running (e.g. a retried
+   submission whose response was lost) isn't queued again, nor is one whose notebook was
+   already executed according to storage (e.g. a retry which arrived after it finished).
   '''
   core = request.app
   request_data = await request.json()
   job_id = request_data['id']
+  async with core['tasks_changed']:
+    known = job_id in core['tasks']
+  if not known and await asyncio.to_thread(_already_executed, request_data):
+    return web.json_response(0)
   async with core['tasks_changed']:
     if job_id not in core['tasks']:
       core['tasks'][job_id] = dict(request_data, queued_ts=_now())
