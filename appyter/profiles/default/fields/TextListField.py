@@ -1,6 +1,6 @@
 import re
 from appyter.fields import Field, FieldConstraintException
-from appyter.ext.re import re_full
+from appyter.ext.re import re_full, re_fullmatch
 
 class TextListField(Field):
   r''' Representing a field that accepts a set of strings separated by newlines
@@ -54,7 +54,7 @@ class TextListField(Field):
       return not self.args.get('required')
     else:
       return all([
-        re.match(re_full(self.args['constraint']), val)
+        re_fullmatch(self.args['constraint'], val) and (not self.choices or val in self.choices)
         for val in self.raw_value
       ])
 

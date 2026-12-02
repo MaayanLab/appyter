@@ -1,6 +1,6 @@
 import re
 from appyter.fields import Field
-from appyter.ext.re import re_full
+from appyter.ext.re import re_full, re_fullmatch
 
 class AutocompleteField(Field):
   r''' Representing a field that accepts a string with autocomplete.
@@ -37,4 +37,4 @@ class AutocompleteField(Field):
     elif self.choices:
       return self.raw_value in self.choices
     else:
-      return re.match(re_full(self.args['constraint']), self.raw_value)
+      return re_fullmatch(self.args['constraint'], self.raw_value)

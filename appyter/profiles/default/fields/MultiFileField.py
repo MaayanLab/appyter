@@ -1,6 +1,6 @@
 import re
 from appyter.ext.itertools import ensure_list
-from appyter.ext.re import re_full
+from appyter.ext.re import re_fullmatch
 from appyter.fields import Field, FieldConstraintException
 from appyter.profiles.default.fields.FileField import FileField
 from appyter.render.flask_app.upload import upload_from_request
@@ -53,12 +53,11 @@ class MultiFileField(FileField):
     if not self.raw_value:
       return not self.args.get('required')
     else:
-      expr = re.compile(re_full(self.args['constraint']))
       for uri in self.uris:
         if self._env.globals['_config']['SAFE_MODE']:
-          if uri.scheme not in {'drs', 's3', 'gs', 'ftp', 'http', 'https', 'storage', 'user'}:
+          if uri.scheme not in self.args['valid_schemes']:
             return False
-        if not expr.match(uri.fragment_path):
+        if not re_fullmatch(self.args['constraint'], uri.fragment_path):
           return False
       return True
 
