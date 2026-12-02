@@ -86,7 +86,7 @@ def nbexecute_sync(ipynb='', emit=json_emitter_factory(sys.stdout), cwd='', subs
         nb = ret['nb']
         state = ret['state']
         if exc:
-          logger.info(f"execution error: {traceback.format_exc()}")
+          logger.info(f"execution error: {exc!r}")
           emit_sync({ 'type': 'error', 'data': str(exc) })
         # Save execution completion time
         logger.info('saving')
