@@ -92,6 +92,14 @@ def check(path):
   else:
     abort(404)
 
+def max_upload_size():
+  ''' The maximum size of an uploaded file (APPYTER_MAX_UPLOAD_SIZE bytes), by default no limit
+  (other than the proxy's, e.g. nginx's client_max_body_size)
+  '''
+  import os
+  size = os.environ.get('APPYTER_MAX_UPLOAD_SIZE')
+  return int(size) if size else None
+
 # upload from client, the request body is the file's content
 #  POST {PREFIX}/upload?filename=...
 async def upload(request):
@@ -104,15 +112,21 @@ async def upload(request):
   except AssertionError:
     filename = None
   if not filename: raise web.HTTPBadRequest(reason='a valid filename is required')
-  data = await request_data(request)
+  # (the body is the file, whatever its content type)
+  data = await request_data(request, body=False)
+  limit = max_upload_size()
+  if limit is not None and request.content_length is not None and request.content_length > limit:
+    raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=request.content_length)
   sha1 = hashlib.sha1()
   size = 0
   # an anonymous temporary file on disk: it's removed as soon as it's closed
   with tempfile.TemporaryFile() as tmp:
     async for chunk in request.content.iter_chunked(1<<16):
+      size += len(chunk)
+      if limit is not None and size > limit:
+        raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=size)
       sha1.update(chunk)
       tmp.write(chunk)
-      size += len(chunk)
     content_hash = sha1.hexdigest()
     def store():
       input_fs = get_input_fs()

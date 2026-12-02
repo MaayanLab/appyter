@@ -26,19 +26,24 @@ from appyter.render.flask_app.prepare import _prepare_storage, _prepare_executor
 
 # instance_id => the task submitting/relaying its execution
 _executions = {}
+# the event streams this process is serving (each one polls storage)
+_streams = set()
+MAX_EVENT_STREAMS = int(os.environ.get('APPYTER_MAX_EVENT_STREAMS', 1000))
 
-async def request_data(request):
+async def request_data(request, body=True):
   ''' The request's session variables (see `prepare._prepare_request`), from the
-  json body, the query string or the Authorization header
+  json body (unless `body` is False, e.g. it's something else), the query string or the
+  Authorization header
   '''
-  body = {}
-  if request.can_read_body and request.content_type == 'application/json':
-    try: body = await request.json()
-    except ValueError: body = {}
+  json_body = {}
+  if body and request.can_read_body and request.content_type == 'application/json':
+    try: json_body = await request.json()
+    except ValueError: json_body = {}
+    if not isinstance(json_body, dict): json_body = {}
   data = dict(_config=request.app['config'])
   for k in ('_auth', '_storage', '_executor'):
-    v = body.get(k) or request.query.get(k)
-    if v: data[k] = v
+    v = json_body.get(k) or request.query.get(k)
+    if v and isinstance(v, str): data[k] = v
   if not data.get('_storage') and request.query.get('storage'):
     data['_storage'] = request.query['storage']
   if not data.get('_auth'):
@@ -133,17 +138,6 @@ async def execute(request):
     state = await asyncio.to_thread(_execution_state, storage, instance_id, os.path.basename(data['_config']['IPYNB']))
     if state == 'missing':
       raise web.HTTPNotFound()
-    #
-    if 'catalog-integration' in data['_config']['EXTRAS']:
-      # if you execute the notebook, it should get registered
-      #  we'll omit metadata which would already be captured
-      #  when the instance was created
-      try:
-        from appyter.extras.catalog_integration.notebooks import InstanceInfo, add_instance
-        await add_instance(InstanceInfo(instance=instance_id), auth=data.get('_auth'), config=data.get('_config'))
-      except:
-        logger.warning(traceback.format_exc())
-    #
     if state == 'completed':
       return web.json_response(dict(_id=instance_id, status=state), status=200)
     # an execution which isn't complete may be in progress elsewhere (e.g. queued or running
@@ -155,6 +149,16 @@ async def execute(request):
     if state == 'started':
       logger.info(f"{instance_id}: resubmitting failed execution ({log_state})")
       await asyncio.to_thread(_reset_execution, storage, instance_id, os.path.basename(data['_config']['IPYNB']))
+    #
+    if 'catalog-integration' in data['_config']['EXTRAS']:
+      # if you execute the notebook, it should get registered (only when it's actually
+      #  submitted, not by whoever views a running execution), we'll omit metadata which
+      #  would already be captured when the instance was created
+      try:
+        from appyter.extras.catalog_integration.notebooks import InstanceInfo, add_instance
+        await add_instance(InstanceInfo(instance=instance_id), auth=data.get('_auth'), config=data.get('_config'))
+      except:
+        logger.warning(traceback.format_exc())
     # events from a previous attempt (e.g. one which failed)
     await clear_events(fs)
     task = asyncio.create_task(_execute(data, instance_id, storage, request.app['executor']))
@@ -173,6 +177,11 @@ async def events(request):
   except PermissionError:
     raise web.HTTPForbidden()
   ipynb = os.path.basename(data['_config']['IPYNB'])
+  # (only instances which exist have events)
+  if await asyncio.to_thread(_execution_state, storage, instance_id, ipynb) == 'missing':
+    raise web.HTTPNotFound()
+  if len(_streams) >= MAX_EVENT_STREAMS:
+    raise web.HTTPServiceUnavailable(reason='Too many viewers, please try again later')
   async def is_complete():
     return await asyncio.to_thread(_execution_state, storage, instance_id, ipynb) == 'completed'
   #
@@ -185,9 +194,20 @@ async def events(request):
   await response.prepare(request)
   fs = events_fs(storage, instance_id)
   async def on_stale(*failure):
-    # recorded in the log so that every viewer sees it, and the execution can be resubmitted
-    await write_events(fs, *failure)
+    # recorded in the log so that every viewer sees it, and the execution can be resubmitted,
+    #  if the log itself says it's stale (rather than since when we're following it, e.g. it
+    #  might have just been (re)submitted) & there's a log (e.g. not an id nobody executed)
+    from appyter.ext.events import STALE_TIMEOUT
+    log_state = await execution_log_state(fs, stale_timeout=STALE_TIMEOUT / 2)
+    if log_state == 'stale':
+      await write_events(fs, *failure)
+      return True
+    elif log_state in {'active', 'ended'}:
+      return False
+    else:
+      return None
   last_write = time.monotonic()
+  _streams.add(response)
   try:
     async for msg in read_events(fs, is_complete=is_complete, on_stale=on_stale):
       if msg is not None:
@@ -200,6 +220,8 @@ async def events(request):
   except ConnectionResetError:
     # the client went away
     return response
+  finally:
+    _streams.discard(response)
   await response.write_eof()
   return response
 
