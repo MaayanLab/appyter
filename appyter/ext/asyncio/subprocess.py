@@ -24,14 +24,23 @@ async def stream_readline_to_queue(stream, queue, chunk_size=65536):
   else:
     await queue.put((None, True))
 
-async def ensure_terminated(proc: asyncio.subprocess.Process):
+async def ensure_terminated(proc: asyncio.subprocess.Process, grace=5):
+  ''' Terminate the process, kill it if it's still running after `grace` seconds
+  '''
   try:
     if proc.returncode is None:
       proc.terminate()
-    await asyncio.sleep(5000)
+      try:
+        await asyncio.wait_for(proc.wait(), grace)
+      except asyncio.TimeoutError:
+        pass
   finally:
     if proc.returncode is None:
       proc.kill()
+      try:
+        await asyncio.wait_for(proc.wait(), grace)
+      except asyncio.TimeoutError:
+        logger.warning(f"process {proc.pid} didn't exit after being killed")
 
 async def _end_after_exit(proc, reader, queue, grace):
   ''' Once the process exits, stop reading its stdout after a grace period: processes it left

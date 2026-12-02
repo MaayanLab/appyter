@@ -42,8 +42,12 @@ class PriorityQueuedEmitMixin:
       kwargs,
     ))
 
-  async def disconnect(self):
+  async def disconnect(self, flush_timeout=60):
     if self._emit_enabled.is_set():
       logger.debug('Ensuring emit queue has been fully processed...')
-      await self._emit_queue.join()
+      # if the connection dropped (and doesn't come back), the queue is never processed
+      try:
+        await asyncio.wait_for(self._emit_queue.join(), flush_timeout)
+      except asyncio.TimeoutError:
+        logger.warning(f"{self._emit_queue.qsize()} items in queue couldn't be sent within {flush_timeout}s, giving up")
     await super().disconnect()
