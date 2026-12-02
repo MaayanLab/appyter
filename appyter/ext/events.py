@@ -156,7 +156,11 @@ async def execution_log_state(fs, stale_timeout=None):
     except (ValueError, FileNotFoundError):
       last_batch = []
     if any(msg.get('type') == 'end' and not (msg.get('data') or {}).get('completed') for msg in last_batch):
-      return 'ended'
+      # writers remove their heartbeat when they're done, one which is still beating means an
+      #  execution is still going (e.g. the end came from a duplicate), it mustn't be reset
+      now = time.time()
+      if not any(t is not None and now - t <= 2 * stale_timeout for t in map(_info_time, heartbeats.values())):
+        return 'ended'
   written = [t for t in (
     *((_batch_time(names[-1]),) if names else ()),
     *map(_info_time, heartbeats.values()),
@@ -313,6 +317,9 @@ async def read_events(fs, is_complete=None, on_stale=None, poll_interval=1.0, co
    isn't complete, nobody is reporting on the execution anymore (e.g. the process running it
    died): we report a failure. `on_stale` is an async callable which records it in the log
    (so every viewer sees it, and the execution can be resubmitted), we follow it from there.
+   It decides (e.g. with the log's own times, rather than since when *we* are following it):
+   it returns True when it recorded the failure, False when the execution isn't stale after
+   all (we keep following), anything else when there's nothing to record it in (we report it).
 
   `None` is yielded when there was nothing new (e.g. to send keep-alives).
   '''
@@ -358,13 +365,20 @@ async def read_events(fs, is_complete=None, on_stale=None, poll_interval=1.0, co
       failure = [dict(type='error', data=FAILURE_MESSAGE), dict(type='end', data=dict(completed=False, failed=True))]
       if on_stale is not None:
         try:
-          await on_stale(*failure)
-          stale_reported = True
-          continue # we'll pick it up from the log
+          recorded = await on_stale(*failure)
         except asyncio.CancelledError:
           raise
         except Exception:
           logger.warning(traceback.format_exc())
+          recorded = None
+        if recorded is True:
+          stale_reported = True
+          continue # we'll pick it up from the log
+        elif recorded is False:
+          last_activity = time.monotonic()
+          yield None
+          await asyncio.sleep(poll_interval)
+          continue
       for msg in failure: yield msg
       return
     yield None

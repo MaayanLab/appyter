@@ -25,8 +25,8 @@ class FakeExecutor(AbstractExecutor):
 register_implementation('fake', FakeExecutor)
 
 def job(id, image='a', **kwargs):
-  # (nothing listens on the discard port: the progress reports go nowhere)
-  return dict(dict(id=id, executor=f"fake::{image}", url='http://127.0.0.1:9/socket.io/x', storage='memory://', cwd='output/x', ipynb='x.ipynb'), **kwargs)
+  import hashlib
+  return dict(dict(id=id, executor=f"fake::{image}", url=f"storage://events/{hashlib.sha1(id.encode()).hexdigest()}/", storage='memory://', cwd='output/x', ipynb='x.ipynb'), **kwargs)
 
 async def _with_dispatcher(test, **config):
   RUNS.clear()
@@ -184,6 +184,8 @@ def test_rejects_invalid_jobs():
     for bad in (
       job('x', executor='subprocess::'),
       job('x', url='file:///tmp/x'),
+      job('x', url='storage://events/../../output/'),
+      job('x', url='http://127.0.0.1:9/socket.io/x'),
       dict(job('x'), storage=None),
       [1, 2],
     ):

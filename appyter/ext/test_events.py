@@ -158,6 +158,7 @@ def test_read_events_stale_execution_fails():
       await writer.emit(dict(type='status', data='Executing'))
     async def on_stale(*failure):
       await write_events(CachingFS(store), *failure)
+      return True
     first = await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, on_stale=on_stale, stale_timeout=0.2), 5)
     second = await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, stale_timeout=60), 5)
     return first, second, await execution_log_state(CachingFS(store))
@@ -206,3 +207,45 @@ def test_execution_log_state_heartbeat_only():
       await asyncio.sleep(0.3)
       return await execution_log_state(CachingFS(store))
   assert ensure_sync(run)() == 'active'
+
+def test_read_events_not_stale_after_all():
+  ''' The reader only saw nothing for a while, but the log says otherwise: keep following '''
+  store = {}
+  async def run():
+    calls = []
+    async def on_stale(*failure):
+      calls.append(failure)
+      return False
+    async def job():
+      await asyncio.sleep(0.4)
+      await write_events(CachingFS(store), dict(type='status', data='Executing'), dict(type='end', data=dict(completed=True)))
+    _, events = await asyncio.gather(job(), asyncio.wait_for(_collect(CachingFS(store), on_stale=on_stale, stale_timeout=0.1), 5))
+    return calls, events
+  calls, events = ensure_sync(run)()
+  assert calls
+  assert events == _events('Executing') + [dict(type='end', data=dict(completed=True))]
+
+def test_read_events_stale_nothing_to_record():
+  ''' Nothing to record the failure in: it's reported to the viewer only '''
+  async def run():
+    async def on_stale(*failure):
+      return None
+    return await asyncio.wait_for(_collect(CachingFS({}), on_stale=on_stale, stale_timeout=0.1), 5)
+  assert ensure_sync(run)()[0] == dict(type='error', data=FAILURE_MESSAGE)
+
+def test_execution_log_state_ended_while_a_writer_still_beats():
+  ''' An end (e.g. from a duplicate execution) while another writer is still alive '''
+  store = {}
+  class TimedFS(CachingFS):
+    def ls(self, path, detail=False, refresh=False):
+      listing = super().ls(path, detail=detail, refresh=refresh)
+      if detail:
+        for info in listing:
+          if info['name'].startswith('heartbeat-'): info['mtime'] = time.time()
+      return listing
+  async def run():
+    await write_events(CachingFS(store), dict(type='error', data='x'), dict(type='end'))
+    ended = await execution_log_state(TimedFS(store))
+    store['heartbeat-other'] = b'1'
+    return ended, await execution_log_state(TimedFS(store))
+  assert ensure_sync(run)() == ('ended', 'active')

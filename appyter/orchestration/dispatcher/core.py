@@ -40,8 +40,8 @@ def _validate_job(job, config):
   for key in ('id', 'executor', 'url', 'storage', 'cwd', 'ipynb'):
     if not isinstance(job.get(key), str) or not job[key]: return f"Invalid job, {key} is required"
   if not _executor_allowed(job['executor'], config.get('EXECUTOR_PATTERN')): return 'Executor not allowed'
-  # where the job reports its progress (to the appyter which submitted it)
-  if not re.match(r'^https?://', job['url']): return 'Invalid job url'
+  # where the job reports its progress: the instance's event log in its storage
+  if not re.fullmatch(r'storage://events/[0-9a-f]{40}/', job['url']): return 'Invalid job url'
   return None
 
 @web.middleware
