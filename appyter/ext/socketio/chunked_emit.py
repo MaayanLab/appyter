@@ -7,7 +7,9 @@ from appyter.ext.json import async_json_dumps
 class ChunkedEmitMixin:
   ''' A mixin for splitting up large `emit` calls into `chunked` calls of lower priority
   '''
-  CHUNK_SIZE = 1<<20 # 1kb
+  # chunks are forwarded as JSON strings (escaping can double their size) within an envelope,
+  #  this must stay well under engine.io's max_http_buffer_size (1MB by default) or the connection is dropped
+  CHUNK_SIZE = 1<<18 # 256KiB
 
   async def emit(self, evt, data, priority=0, **kwargs):
     chunkable = evt != 'chunked'
