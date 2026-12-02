@@ -2,6 +2,14 @@ import io
 import time
 import asyncio
 from appyter.ext.events import EventLogWriter, read_events
+from appyter.ext.asyncio.helpers import ensure_sync
+
+import pytest
+from appyter.ext.asyncio.event_loop import with_event_loop
+@pytest.fixture(scope="session", autouse=True)
+def event_loop_fixture():
+  with with_event_loop():
+    yield
 
 class CachingFS:
   ''' A minimal in-memory filesystem which, like s3fs, caches listings unless `refresh=True`;
@@ -57,7 +65,7 @@ def test_read_events_written_by_another_process():
       await writer.emit(dict(type='end', data=dict(completed=True)))
     _, events = await asyncio.gather(job(), asyncio.wait_for(_collect(reader_fs), 5))
     return events
-  events = asyncio.run(run())
+  events = ensure_sync(run)()
   assert [e['data'] for e in events if e['type'] == 'status'] == ['Queued', 'Starting', 'Executing', 'Success']
   assert events[-1] == dict(type='end', data=dict(completed=True))
 
@@ -79,7 +87,7 @@ def test_read_events_complete_notebook_before_last_events():
       return True
     _, events = await asyncio.gather(job(), asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, complete_check_interval=0.01), 5))
     return events
-  events = asyncio.run(run())
+  events = ensure_sync(run)()
   assert [e['data'] for e in events if e['type'] == 'status'] == ['Executing', 'Success']
   assert events[-1] == dict(type='end', data=dict(completed=True))
 
@@ -88,7 +96,9 @@ def test_read_events_late_viewer():
   async def is_complete():
     return True
   start = time.monotonic()
-  events = asyncio.run(asyncio.wait_for(_collect(CachingFS({}), is_complete=is_complete, complete_check_interval=0.01), 5))
+  async def run():
+    return await asyncio.wait_for(_collect(CachingFS({}), is_complete=is_complete, complete_check_interval=0.01), 5)
+  events = ensure_sync(run)()
   assert events == [dict(type='end', data=dict(completed=True))]
   assert time.monotonic() - start < 1
 
@@ -104,7 +114,7 @@ def test_read_events_writer_died():
     async def is_complete():
       return True
     return await asyncio.wait_for(_collect(CachingFS(store), is_complete=is_complete, complete_check_interval=0.01, complete_grace=0.2), 5)
-  events = asyncio.run(run())
+  events = ensure_sync(run)()
   assert [e['data'] for e in events if e['type'] == 'status'] == ['Executing']
   assert events[-1] == dict(type='end', data=dict(completed=True))
 
@@ -117,4 +127,4 @@ def test_read_events_not_complete_keeps_waiting():
       await asyncio.wait_for(_collect(CachingFS({}), is_complete=is_complete, complete_check_interval=0.01), 0.3)
     except asyncio.TimeoutError:
       return 'waiting'
-  assert asyncio.run(run()) == 'waiting'
+  assert ensure_sync(run)() == 'waiting'
