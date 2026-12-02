@@ -8,7 +8,7 @@ from appyter.ext.click import click_option_setenv
 def create_app(**kwargs):
   from aiohttp import web
   #
-  from appyter.orchestration.dispatcher.core import core
+  from appyter.orchestration.dispatcher.core import create_core
   from appyter.orchestration.dispatcher.socketio import socketio
   from appyter.ext.urllib import join_slash
   #
@@ -23,9 +23,10 @@ def create_app(**kwargs):
     DEBUG=kwargs.get('debug'),
     PREFIX=kwargs.get('prefix', '').rstrip('/'),
   )
+  core = create_core(config)
   if config['PREFIX']:
     app = web.Application()
-    app['config'] = core['config'] = config
+    app['config'] = config
     #
     logger.info('Registering prefix redirect')
     async def redirect_to_prefix(request):
@@ -35,7 +36,6 @@ def create_app(**kwargs):
     app.add_subapp(config['PREFIX'], core)
   else:
     app = core
-    app['config'] = config
   #
   logger.info('Initializing socketio...')
   socketio.attach(app, join_slash(app['config']['PREFIX'], 'socket.io'))

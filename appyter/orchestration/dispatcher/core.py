@@ -1,45 +1,64 @@
-import random
 import asyncio
 import datetime
+import traceback
 from aiohttp import web
 from collections import OrderedDict, Counter
 import logging
 logger = logging.getLogger(__name__)
 
-class LockedOrderedDict(OrderedDict):
-  lock = asyncio.Lock()
-
-core = web.Application()
 routes = web.RouteTableDef()
+
+def _now():
+  return datetime.datetime.now().replace(tzinfo=datetime.timezone.utc).isoformat()
+
+def _position(tasks, job_id):
+  ''' The number of jobs which haven't started yet, up to & including this one (in submission order)
+  '''
+  position = 0
+  for task_id, task in tasks.items():
+    if 'started_ts' not in task: position += 1
+    if task_id == job_id: return position
+  return position
+
+def _next_job(tasks, jobs_per_image):
+  ''' The earliest submitted job which hasn't started & whose image has a free slot
+  '''
+  running = Counter(task.get('executor') for task in tasks.values() if 'started_ts' in task)
+  for task_id, task in tasks.items():
+    if 'started_ts' not in task and running[task.get('executor')] < jobs_per_image:
+      return task_id, task
+  return None
 
 @routes.get('/')
 async def on_get(request):
-  async with core['tasks'].lock:
+  core = request.app
+  async with core['tasks_changed']:
     return web.json_response(dict(
       tasks=list(core['tasks'].values()),
-      ts=datetime.datetime.now().replace(
-        tzinfo=datetime.timezone.utc
-      ).isoformat(),
+      ts=_now(),
     ))
 
 @routes.post('/')
 async def on_submit(request):
+  ''' Queue a job, returns its position in the queue.
+  Submissions are idempotent: a job which is already known (e.g. a retried submission whose
+   response was lost) isn't queued again.
+  '''
+  core = request.app
   request_data = await request.json()
-  async with core['tasks'].lock:
-    core['tasks'][request_data['id']] = dict(request_data,
-      queued_ts=datetime.datetime.now().replace(
-        tzinfo=datetime.timezone.utc
-      ).isoformat(),
-    )
-  asyncio.create_task(core['dispatch_queue'].put(request_data['id']))
-  return web.json_response(core['dispatch_queue'].qsize() + 1)
+  job_id = request_data['id']
+  async with core['tasks_changed']:
+    if job_id not in core['tasks']:
+      core['tasks'][job_id] = dict(request_data, queued_ts=_now())
+      core['tasks_changed'].notify_all()
+    return web.json_response(_position(core['tasks'], job_id))
 
-@core.cleanup_ctx.append
 async def dispatcher_ctx(app):
   logger.info('Initializing dispatcher...')
   #
-  app['dispatch_queue'] = asyncio.Queue()
-  app['tasks'] = LockedOrderedDict()
+  # job id => job, in submission order, jobs which have started have a `started_ts`
+  app['tasks'] = OrderedDict()
+  app['tasks_changed'] = asyncio.Condition()
   timeout = app['config'].get('TIMEOUT')
   if timeout: timeout = float(timeout)
   #
@@ -47,30 +66,30 @@ async def dispatcher_ctx(app):
   tasks = [
     asyncio.create_task(
       dispatcher(
-        queued=app['dispatch_queue'],
         tasks=app['tasks'],
-        jobs_per_image=app['config']['JOBS_PER_IMAGE'],
+        tasks_changed=app['tasks_changed'],
+        jobs_per_image=int(app['config']['JOBS_PER_IMAGE']),
         timeout=timeout,
       )
     )
-    for _ in range(app['config']['JOBS'])
+    for _ in range(int(app['config']['JOBS']))
   ]
   yield
-  await app['dispatch_queue'].join()
+  # queued jobs only exist in memory, they're lost either way
+  for task in tasks:
+    task.cancel()
   for task in tasks:
     try:
-      task.cancel()
       await task
     except asyncio.CancelledError:
       pass
 
-core.add_routes(routes)
-
-async def slow_put(queue, item):
-  ''' Queue put debouncing
-  '''
-  await asyncio.sleep(0.5 + random.random())
-  await queue.put(item)
+def create_core(config):
+  app = web.Application()
+  app['config'] = config
+  app.add_routes(routes)
+  app.cleanup_ctx.append(dispatcher_ctx)
+  return app
 
 async def dispatch(job_id, job):
   from appyter.ext.emitter import url_to_emitter
@@ -81,31 +100,27 @@ async def dispatch(job_id, job):
       async for msg in executor._run(**job):
         await emitter(msg)
 
-async def dispatcher(queued=None, tasks=None, jobs_per_image=1, timeout=None):
+async def dispatcher(tasks=None, tasks_changed=None, jobs_per_image=1, timeout=None):
+  ''' A worker: runs the next job which can be run, one at a time
+  '''
   while True:
-    job_id = await queued.get()
-    async with tasks.lock:
-      job = tasks[job_id]
-      image_jobs = Counter(t.get('executor') for t in tasks.values() if 'started_ts' in t).get(job.get('executor'), 0)
-      if image_jobs >= jobs_per_image:
-        # TODO: push back onto a priority queue such that the next slot that opens uses this one
-        #       currently, this appyter execution would end up on the back of the queue
-        queued.task_done()
-        asyncio.create_task(slow_put(queued, job_id))
-        continue
-      else:
-        tasks[job['id']]['started_ts'] = datetime.datetime.now().replace(
-          tzinfo=datetime.timezone.utc
-        ).isoformat()
-    #
+    async with tasks_changed:
+      await tasks_changed.wait_for(lambda: _next_job(tasks, jobs_per_image) is not None)
+      job_id, job = _next_job(tasks, jobs_per_image)
+      job['started_ts'] = _now()
     try:
       await asyncio.wait_for(dispatch(job_id, job), timeout=timeout)
     except asyncio.CancelledError:
       raise
-    except:
-      import traceback
+    except asyncio.TimeoutError:
+      logger.error(f"dispatch timeout: {job_id} ran for more than {timeout}s")
+    except Exception:
       logger.error(f"dispatch error: {traceback.format_exc()}")
-    #
-    async with tasks.lock:
-      queued.task_done()
-      del tasks[job_id]
+    finally:
+      # (shielded so a worker cancelled while finishing still frees the slot)
+      await asyncio.shield(_finish(tasks, tasks_changed, job_id))
+
+async def _finish(tasks, tasks_changed, job_id):
+  async with tasks_changed:
+    tasks.pop(job_id, None)
+    tasks_changed.notify_all()
