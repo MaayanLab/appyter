@@ -47,11 +47,13 @@ def _write_batch(fs, name, content):
   with fs.open(name, 'wb') as fw:
     fw.write(content)
 
+# listings are always refreshed: filesystems like s3fs cache them for the lifetime of the
+#  (shared) filesystem instance, which would hide batches written by other processes
 def _list_batches(fs):
   try:
     return sorted(
       name
-      for name in map(posixpath.basename, fs.ls('', detail=False))
+      for name in map(posixpath.basename, fs.ls('', detail=False, refresh=True))
       if name.endswith('.json')
     )
   except FileNotFoundError:
@@ -59,7 +61,7 @@ def _list_batches(fs):
 
 def _remove(fs):
   try:
-    for name in fs.ls('', detail=False):
+    for name in fs.ls('', detail=False, refresh=True):
       fs.rm(posixpath.basename(name))
     fs.rmdir('')
   except FileNotFoundError:
@@ -144,18 +146,24 @@ class EventLogWriter:
 
   __call__ = emit
 
-async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_interval=5.0):
+async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_interval=5.0, complete_grace=30.0):
   ''' Replay & follow the events in an event directory until an `end` event.
 
-  `is_complete` is an async callable used when there are no events, if it returns true
-   (the notebook was completely written & the events were cleaned up) we produce an `end`.
+  `is_complete` is an async callable checked (at most every `complete_check_interval` seconds)
+   when there's nothing new, it's true once the notebook was completely written. The writer
+   saves the notebook *before* its last events (the final cells, success & `end`), so a
+   complete notebook alone doesn't end the stream, we produce an `end` once:
+  - the event directory is gone (it was cleaned up, or this is a late viewer), or
+  - `complete_grace` seconds have passed without one (e.g. the writer died before ending it)
 
   `None` is yielded when there was nothing new (e.g. to send keep-alives).
   '''
   seen = set()
   last_complete_check = None
+  complete_since = None
   while True:
-    names = [name for name in await ensure_async(_list_batches)(fs) if name not in seen]
+    listing = await ensure_async(_list_batches)(fs)
+    names = [name for name in listing if name not in seen]
     for name in names:
       try:
         batch = json.loads(await ensure_async(fs.cat_file)(name))
@@ -169,11 +177,13 @@ async def read_events(fs, is_complete=None, poll_interval=1.0, complete_check_in
           return
     if not names and is_complete is not None:
       now = time.monotonic()
-      if last_complete_check is None or now - last_complete_check >= complete_check_interval:
+      if complete_since is None and (last_complete_check is None or now - last_complete_check >= complete_check_interval):
         last_complete_check = now
         if await is_complete():
-          yield dict(type='end', data=dict(completed=True))
-          return
+          complete_since = now
+      if complete_since is not None and (not listing or now - complete_since >= complete_grace):
+        yield dict(type='end', data=dict(completed=True))
+        return
     yield None
     await asyncio.sleep(poll_interval)
 
