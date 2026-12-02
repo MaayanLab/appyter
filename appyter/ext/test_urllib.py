@@ -29,3 +29,11 @@ def test_executor_callback_url():
     executor_callback_url(url, 'http://appyter-myappyter.ns.svc:5000'),
     'http://appyter-myappyter.ns.svc:5000/MyAppyter/socket.io/',
   )
+
+def test_uri_join_escapes_query_and_fragment():
+  ''' a joined part can't introduce a query string or fragment (e.g. fsspec options) '''
+  base = URI('s3://bucket/root/#?anon=true')
+  assert str(base.join('a#?anon=false')) == 's3://bucket/root/a%23%3Fanon=false#?anon=true'
+  assert str(base.join('x?y=1')) == 's3://bucket/root/x%3Fy=1#?anon=true'
+  assert str(base.join('..', '..', 'etc')) == 's3://bucket/root/etc#?anon=true'
+  assert str(base.join('a', 'b.txt')) == 's3://bucket/root/a/b.txt#?anon=true'

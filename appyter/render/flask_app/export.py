@@ -16,7 +16,8 @@ from appyter.parse.nb import nb_from_ipynb_io
 
 @route_join_with_or_without_slash(core, 'export', '<path:path>', methods=['GET'])
 def export(path):
-  if path.endswith('/'):
+  from appyter.ext.uuid import sanitize_sha1sum
+  if path.endswith('/') and sanitize_sha1sum(path[:-1]) is not None:
     data = dict(_id=path, _config=current_app.config)
     data.update(prepare_request(data))
     format = request.args.get('format', 'html')

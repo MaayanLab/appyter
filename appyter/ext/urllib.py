@@ -295,8 +295,15 @@ class URI:
   def update_fragment_query(self, fragment_query):
     return self.with_fragment_query(dict_merge(self.fragment_query or {}, **fragment_query))
 
+  @staticmethod
+  def _escape_part(part):
+    ''' Parts joined onto a path are just that, `?` & `#` would otherwise start a query string
+    or fragment (e.g. `#?key=value` sets fsspec options)
+    '''
+    return str(part).replace('%', '%25').replace('?', '%3F').replace('#', '%23') if isinstance(part, str) and ('?' in part or '#' in part) else part
+
   def join(self, *parts):
-    return self.with_path(str(self.posix_path.join(*parts).realpath())) if self.posix_path is not None else None
+    return self.with_path(str(self.posix_path.join(*map(URI._escape_part, parts)).realpath())) if self.posix_path is not None else None
 
   def fragment_join(self, *parts):
-    return self.with_fragment_path(str(self.fragment_posix_path.join(*parts).realpath())) if self.fragment_posix_path is not None else None
+    return self.with_fragment_path(str(self.fragment_posix_path.join(*map(URI._escape_part, parts)).realpath())) if self.fragment_posix_path is not None else None

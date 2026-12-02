@@ -1,5 +1,7 @@
 import re
+import posixpath
 import traceback
+import urllib.parse
 import logging
 import shutil
 import tempfile
@@ -39,25 +41,72 @@ def organize_file_io(data_fs, fr, filename=None):
       shutil.copyfileobj(fr, fw)
   return f"storage://input/{content_hash}{('#' + filename) if filename else ''}"
 
+def _example_urls():
+  ''' The examples of the appyter's (file) fields
+  '''
+  from appyter.render.flask_app.constants import get_deep_fields
+  for field in get_deep_fields():
+    examples = field.args.get('examples')
+    if isinstance(examples, dict):
+      for example in examples.values():
+        if isinstance(example, str):
+          yield example
+
+def _is_example_url(url):
+  ''' Whether the url is one of the appyter's examples, relative examples are resolved by the
+  browser (against the page) so for those we compare the path & query of an http(s) url
+  '''
+  url_parsed = urllib.parse.urlsplit(url)
+  for example in _example_urls():
+    if url == example: return True
+    if '://' not in example and url_parsed.scheme in {'http', 'https'}:
+      example_parsed = urllib.parse.urlsplit(example)
+      example_path = posixpath.normpath('/' + example_parsed.path).lstrip('/')
+      if url_parsed.path.endswith('/' + example_path) and url_parsed.query == example_parsed.query:
+        return True
+  return False
+
 @route_join_with_or_without_slash(core, 'check', '<path:path>', methods=['GET'])
 def check(path):
+  ''' Check that an example file is available (the browser may not be able to, e.g. CORS)
+
+  Only the appyter's examples can be checked, otherwise anyone could use this to probe
+   any url (e.g. internal services or cloud metadata) or local file from the server.
+  '''
   qs = request.query_string.decode()
   # proxies (e.g. traefik) may merge the slashes of `check/https://...` in the path: restore them
   #  (`file:/path` is a valid local path as is)
   path = re.sub(r'^(?!file:)([a-zA-Z][a-zA-Z0-9+.-]*):/(?!/)', r'\1://', path)
   url = path + (('?'+qs) if qs else '')
+  if not _is_example_url(url):
+    abort(404)
   fs, fs_path = url_to_fs(url)
   if fs.exists(fs_path):
-    return jsonify(fs.info(fs_path))
+    info = fs.info(fs_path)
+    return jsonify({k: info[k] for k in ('name', 'size', 'type') if k in info})
   else:
     abort(404)
+
+# uploads a client may have in progress at once (each one is an open file)
+MAX_CONCURRENT_UPLOADS = 16
+
+def max_upload_size():
+  ''' The maximum size of a file uploaded over socket.io (APPYTER_MAX_UPLOAD_SIZE bytes, no limit by default)
+  '''
+  import os
+  size = os.environ.get('APPYTER_MAX_UPLOAD_SIZE')
+  return int(size) if size else None
 
 # upload from client
 @socketio.on("siofu_start")
 async def siofu_start(sid, data):
   try:
+    assert isinstance(data, dict) and isinstance(data.get('id'), int), 'Invalid upload'
     filename = secure_filepath(data.get('name'))
     async with socketio.session(sid) as sess:
+      if 'file_%d' % (data['id']) in sess:
+        sess.pop('file_%d' % (data['id']))['fh'].close()
+      assert len([k for k in sess if k.startswith('file_')]) < MAX_CONCURRENT_UPLOADS, 'Too many uploads in progress'
       # an anonymous temporary file on disk: it's removed as soon as it's closed
       #  (or garbage collected, e.g. when the client disconnects mid-upload)
       sess['file_%d' % (data.get('id'))] = dict(
@@ -81,8 +130,17 @@ async def siofu_start(sid, data):
 @socketio.on("siofu_progress")
 async def siofu_progress(sid, evt):
   async with socketio.session(sid) as sess:
-    sess['file_%d' % (evt['id'])]['fh'].write(evt['content'])
-  logger.debug(f"progress: {evt}")
+    fid = 'file_%d' % (evt['id'])
+    file = sess[fid]
+    if not isinstance(evt.get('content'), bytes): return
+    file['bytesLoaded'] += len(evt['content'])
+    limit = max_upload_size()
+    if limit is not None and file['bytesLoaded'] > limit:
+      sess.pop(fid)['fh'].close()
+      await socketio.emit('siofu_error', f"The file is too large (the limit is {limit} bytes)", to=sid)
+      return
+    file['fh'].write(evt['content'])
+  logger.debug(f"progress: {evt['id']} {file['bytesLoaded']}")
   await socketio.emit("siofu_chunk", dict(
     id=evt['id'],
   ), to=sid)
