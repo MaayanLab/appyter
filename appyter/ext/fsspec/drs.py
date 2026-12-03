@@ -8,6 +8,19 @@ from appyter.ext.urllib import URI, join_url
 
 drs_matcher = re.compile(r'^drs://([^/]+)/(.+)$', re.IGNORECASE)
 
+def _storage_is_local():
+  ''' Whether the appyter's storage (see `appyter.ext.fsspec.storage`) is on the local filesystem
+  '''
+  from appyter.ext.fsspec.singleton import _singletons
+  fs = _singletons.get('storage')
+  # unwrap chroots, caches, etc.
+  for _ in range(16):
+    if fs is None: return False
+    protocols = fs.protocol if isinstance(fs.protocol, (tuple, list)) else (fs.protocol,)
+    if 'file' in protocols or 'local' in protocols: return True
+    fs = getattr(fs, 'fs', None)
+  return False
+
 class DRSFileSystem(SyncAsyncFileSystem, AsyncFileSystem):
   protocol = 'drs'
 
@@ -47,7 +60,8 @@ class DRSFileSystem(SyncAsyncFileSystem, AsyncFileSystem):
         raise FileNotFoundError
       info = await req.json()
     # obtain first compatible access method
-    acceptible_types = {'s3', 'gs', 'ftp', 'https'}
+    local = _storage_is_local()
+    acceptible_types = {'s3', 'gs', 'ftp', 'https'} | ({'file'} if local else set())
     access_method = None
     for access_method in info.get('access_methods', []):
       if access_method['type'] in acceptible_types:
@@ -68,11 +82,13 @@ class DRSFileSystem(SyncAsyncFileSystem, AsyncFileSystem):
     else:
       raise RuntimeError('Invalid DRS Implementation')
     # convert access_url into fsspec url, the DRS server is a third party: it decides where the
-    #  object is, but only with the expected schemes (e.g. not file://) & options (headers)
+    #  object is, but only with the expected schemes & options (headers): local files only if
+    #  our storage is local too (e.g. in development), otherwise anyone's DRS server could point
+    #  us at e.g. file:///proc/self/environ, (http as well as https e.g. for a development server)
     url = URI(access_url.get('url') if isinstance(access_url, dict) else None).with_fragment(None)
-    if url.scheme not in acceptible_types:
-      raise RuntimeError('Invalid DRS Implementation')
-    if access_url.get('headers') and url.scheme == 'https':
+    if url.scheme not in (acceptible_types | {'http'}):
+      raise RuntimeError(f"Invalid DRS access url scheme: {url.scheme}")
+    if access_url.get('headers') and url.scheme in {'http', 'https'}:
       url = url.with_fragment_query({
         f"headers.{k}": str(v) for k, v in access_url['headers'].items()
       })
