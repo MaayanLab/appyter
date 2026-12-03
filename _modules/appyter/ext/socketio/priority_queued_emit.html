@@ -42,8 +42,8 @@
 <div class="viewcode-block" id="PriorityQueuedEmitMixin">
 <a class="viewcode-back" href="../../../../appyter.ext.socketio.html#appyter.ext.socketio.priority_queued_emit.PriorityQueuedEmitMixin">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PriorityQueuedEmitMixin</span><span class="p">:</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; A mixin for queuing `emit` calls to get triggered sequentially when `emit_enabled` event is set</span>
-<span class="sd">  &#39;&#39;&#39;</span>
+<span class="w">  </span><span class="sd">''' A mixin for queuing `emit` calls to get triggered sequentially when `emit_enabled` event is set</span>
+<span class="sd">  '''</span>
   <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_emit_enabled</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_emit_counter</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">count</span><span class="p">())</span>
@@ -52,7 +52,7 @@
 
   <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emit_queue</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_emit_queue</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span><span class="si">}</span><span class="s2"> items in queue weren&#39;t processed...&quot;</span><span class="p">)</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_emit_queue</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span><span class="si">}</span><span class="s2"> items in queue weren't processed..."</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
       <span class="bp">self</span><span class="o">.</span><span class="n">_emit_dispatcher_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
       <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emit_dispatcher_task</span>
@@ -85,10 +85,14 @@
 
 <div class="viewcode-block" id="PriorityQueuedEmitMixin.disconnect">
 <a class="viewcode-back" href="../../../../appyter.ext.socketio.html#appyter.ext.socketio.priority_queued_emit.PriorityQueuedEmitMixin.disconnect">[docs]</a>
-  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">disconnect</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">disconnect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">flush_timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emit_enabled</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">&#39;Ensuring emit queue has been fully processed...&#39;</span><span class="p">)</span>
-      <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_emit_queue</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'Ensuring emit queue has been fully processed...'</span><span class="p">)</span>
+      <span class="c1"># if the connection dropped (and doesn't come back), the queue is never processed</span>
+      <span class="k">try</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait_for</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_emit_queue</span><span class="o">.</span><span class="n">join</span><span class="p">(),</span> <span class="n">flush_timeout</span><span class="p">)</span>
+      <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">TimeoutError</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_emit_queue</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span><span class="si">}</span><span class="s2"> items in queue couldn't be sent within </span><span class="si">{</span><span class="n">flush_timeout</span><span class="si">}</span><span class="s2">s, giving up"</span><span class="p">)</span>
     <span class="k">await</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">disconnect</span><span class="p">()</span></div>
 </div>
 

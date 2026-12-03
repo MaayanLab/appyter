@@ -47,23 +47,23 @@
 <div class="viewcode-block" id="MapperFileSystem">
 <a class="viewcode-back" href="../../../../appyter.ext.fsspec.html#appyter.ext.fsspec.mapperfs.MapperFileSystem">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MapperFileSystem</span><span class="p">(</span><span class="n">MountableAbstractFileSystem</span><span class="p">,</span> <span class="n">AbstractFileSystem</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; MapperFS is the inverse of a fsspec.mapper -- it lets you use a mapping to</span>
+<span class="w">  </span><span class="sd">''' MapperFS is the inverse of a fsspec.mapper -- it lets you use a mapping to</span>
 <span class="sd">  define a virtual filesystem.</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="n">root_marker</span> <span class="o">=</span> <span class="s1">&#39;&#39;</span>
-  <span class="n">protocol</span> <span class="o">=</span> <span class="s1">&#39;mapperfs&#39;</span>
+<span class="sd">  '''</span>
+  <span class="n">root_marker</span> <span class="o">=</span> <span class="s1">''</span>
+  <span class="n">protocol</span> <span class="o">=</span> <span class="s1">'mapperfs'</span>
 
   <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pathmap</span><span class="o">=</span><span class="p">{},</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&#39;&#39;&#39;</span>
+<span class="w">    </span><span class="sd">'''</span>
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    pathmap: dict</span>
 <span class="sd">      A mapping from [path to map onto the target filesystem]: filesystem url to present</span>
-<span class="sd">    &#39;&#39;&#39;</span>
+<span class="sd">    '''</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">pathmap</span><span class="p">:</span>
       <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-          <span class="s2">&quot;pathmap is required&quot;</span>
+          <span class="s2">"pathmap is required"</span>
       <span class="p">)</span>
     
     <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span> <span class="o">=</span> <span class="p">{}</span>
@@ -73,33 +73,36 @@
       <span class="k">elif</span> <span class="nb">type</span><span class="p">(</span><span class="n">fs_uri</span><span class="p">)</span> <span class="o">==</span> <span class="nb">tuple</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">fs_uri</span><span class="p">)</span> <span class="o">==</span> <span class="nb">list</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">fs_uri</span>
       <span class="k">else</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">fs_uri</span><span class="p">,</span> <span class="s1">&#39;&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">fs_uri</span><span class="p">,</span> <span class="s1">''</span>
+
+    <span class="c1"># mapped files we had to download locally (see info)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="bp">self</span><span class="o">.</span><span class="n">listing</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">mapping</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">:</span>
-      <span class="n">src_split</span> <span class="o">=</span> <span class="n">mapping</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span>
+      <span class="n">src_split</span> <span class="o">=</span> <span class="n">mapping</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span>
       <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">src_split</span><span class="p">)):</span>
-        <span class="n">p</span> <span class="o">=</span> <span class="s1">&#39;/&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">src_split</span><span class="p">[:</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="s1">'/'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">src_split</span><span class="p">[:</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-          <span class="k">if</span> <span class="s1">&#39;&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="s1">&#39;&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+          <span class="k">if</span> <span class="s1">''</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="s1">''</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
           <span class="k">if</span> <span class="n">p</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="s1">&#39;&#39;</span><span class="p">][</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="s1">''</span><span class="p">][</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">else</span><span class="p">:</span>
-          <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="s1">&#39;/&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">src_split</span><span class="p">[:</span><span class="n">i</span><span class="p">])][</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+          <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="s1">'/'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">src_split</span><span class="p">[:</span><span class="n">i</span><span class="p">])][</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">if</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">src_split</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">:</span>
           <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
   <span class="k">def</span><span class="w"> </span><span class="nf">_pathmap</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&#39;&#39;&#39; Return (fs, path) depending on whether we hit a mapped paths or not</span>
-<span class="sd">    &#39;&#39;&#39;</span>
+<span class="w">    </span><span class="sd">''' Return (fs, path) depending on whether we hit a mapped paths or not</span>
+<span class="sd">    '''</span>
     <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">:</span>
       <span class="k">return</span> <span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">[</span><span class="n">path</span><span class="p">],</span> <span class="n">path</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-      <span class="n">path_split</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span>
+      <span class="n">path_split</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span>
       <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">path_split</span><span class="p">)):</span>
-        <span class="n">base_path</span> <span class="o">=</span> <span class="s1">&#39;/&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path_split</span><span class="p">[:</span><span class="o">-</span><span class="n">i</span><span class="p">])</span>
+        <span class="n">base_path</span> <span class="o">=</span> <span class="s1">'/'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path_split</span><span class="p">[:</span><span class="o">-</span><span class="n">i</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">base_path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">:</span>
           <span class="n">fs</span><span class="p">,</span> <span class="n">fo</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="p">[</span><span class="n">base_path</span><span class="p">]</span>
           <span class="k">return</span> <span class="n">fs</span><span class="p">,</span> <span class="n">join_slash</span><span class="p">(</span><span class="n">fo</span><span class="p">,</span> <span class="o">*</span><span class="n">path_split</span><span class="p">[</span><span class="o">-</span><span class="n">i</span><span class="p">:]),</span> <span class="n">base_path</span>
@@ -107,13 +110,13 @@
 
   <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="k">for</span> <span class="n">fs</span><span class="p">,</span> <span class="n">_fo</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-      <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">&#39;__enter__&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">'__enter__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">fs</span><span class="o">.</span><span class="fm">__enter__</span><span class="p">()</span>
     <span class="k">return</span> <span class="bp">self</span>
 
   <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">type</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">):</span>
     <span class="k">for</span> <span class="n">fs</span><span class="p">,</span> <span class="n">_fo</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pathmap</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-      <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">&#39;__exit__&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">'__exit__'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">fs</span><span class="o">.</span><span class="fm">__exit__</span><span class="p">(</span><span class="nb">type</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">)</span>
 
 <div class="viewcode-block" id="MapperFileSystem.mkdir">
@@ -186,22 +189,63 @@
   <span class="k">def</span><span class="w"> </span><span class="nf">info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">:</span>
       <span class="k">return</span> <span class="p">{</span>
-        <span class="s1">&#39;name&#39;</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
-        <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;directory&#39;</span><span class="p">,</span>
+        <span class="s1">'name'</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span>
+        <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'directory'</span><span class="p">,</span>
       <span class="p">}</span>
+    <span class="k">elif</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">:</span>
+      <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+      <span class="k">return</span> <span class="p">{</span><span class="s1">'name'</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span> <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'file'</span><span class="p">,</span> <span class="s1">'size'</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">getsize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">[</span><span class="n">path</span><span class="p">])}</span>
     <span class="k">else</span><span class="p">:</span>
       <span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pathmap</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
       <span class="n">info</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">fs_path</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
       <span class="n">info</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">path</span><span class="p">)</span>
+      <span class="k">if</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'file'</span> <span class="ow">and</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'size'</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># the size is unknown (e.g. a streamed http response without a Content-Length),</span>
+        <span class="c1">#  which fuse requires, so we fetch the file once and serve it locally from then on</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+        <span class="n">info</span><span class="p">[</span><span class="s1">'size'</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">getsize</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_materialize</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
       <span class="k">return</span> <span class="n">info</span></div>
 
+
+  <span class="k">def</span><span class="w"> </span><span class="nf">_is_http</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
+    <span class="n">fs</span><span class="p">,</span> <span class="n">_fs_path</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pathmap</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">protocols</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">protocol</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">protocol</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span> <span class="k">else</span> <span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">protocol</span><span class="p">,)</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">'http'</span><span class="p">,</span> <span class="s1">'https'</span><span class="p">}</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">protocols</span><span class="p">)</span>
+
+  <span class="k">def</span><span class="w"> </span><span class="nf">_materialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">''' Download a mapped file to a local temporary file, returning its path</span>
+<span class="sd">    '''</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">:</span>
+      <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">mktemp</span>
+      <span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pathmap</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+      <span class="n">local_path</span> <span class="o">=</span> <span class="n">mktemp</span><span class="p">()</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"materializing </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">local_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+      <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_http</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">'async_impl'</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+          <span class="kn">import</span><span class="w"> </span><span class="nn">aiohttp</span>
+          <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.asyn</span><span class="w"> </span><span class="kn">import</span> <span class="n">sync</span>
+          <span class="c1"># aiohttp's default 5 minute total timeout would abort large or slow downloads,</span>
+          <span class="c1">#  so we only time out when the connection stalls. (fsspec's sync wrapper would</span>
+          <span class="c1">#  consume a `timeout` argument itself, so we call the coroutine directly)</span>
+          <span class="n">timeout</span> <span class="o">=</span> <span class="n">aiohttp</span><span class="o">.</span><span class="n">ClientTimeout</span><span class="p">(</span><span class="n">total</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">sock_connect</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">sock_read</span><span class="o">=</span><span class="mi">300</span><span class="p">)</span>
+          <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="k">await</span> <span class="n">fs</span><span class="o">.</span><span class="n">_get_file</span><span class="p">(</span><span class="n">fs_path</span><span class="p">,</span> <span class="n">local_path</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+          <span class="n">sync</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">loop</span><span class="p">,</span> <span class="n">get_file</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+          <span class="n">fs</span><span class="o">.</span><span class="n">get_file</span><span class="p">(</span><span class="n">fs_path</span><span class="p">,</span> <span class="n">local_path</span><span class="p">)</span>
+      <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">local_path</span><span class="p">):</span> <span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">local_path</span><span class="p">)</span>
+        <span class="k">raise</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">local_path</span>
+    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">[</span><span class="n">path</span><span class="p">]</span>
 
 <div class="viewcode-block" id="MapperFileSystem.ls">
 <a class="viewcode-back" href="../../../../appyter.ext.fsspec.html#appyter.ext.fsspec.mapperfs.MapperFileSystem.ls">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">ls</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&#39;&#39;&#39; Aggregate results based on pathmap listing &amp; underlying fs</span>
-<span class="sd">    &#39;&#39;&#39;</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;ls(</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">''' Aggregate results based on pathmap listing &amp; underlying fs</span>
+<span class="sd">    '''</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ls(</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
     <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">:</span>
       <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listing</span><span class="p">[</span><span class="n">path</span><span class="p">]:</span>
@@ -214,7 +258,7 @@
         <span class="n">fs</span><span class="p">,</span> <span class="n">fo</span><span class="p">,</span> <span class="n">base_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pathmap</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="n">fo</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="n">detail</span><span class="p">):</span>
           <span class="k">if</span> <span class="n">detail</span><span class="p">:</span>
-            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">join_slash</span><span class="p">(</span><span class="n">base_path</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">])))</span>
+            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">join_slash</span><span class="p">(</span><span class="n">base_path</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s1">'name'</span><span class="p">])))</span>
           <span class="k">else</span><span class="p">:</span>
             <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">join_slash</span><span class="p">(</span><span class="n">base_path</span><span class="p">,</span> <span class="n">p</span><span class="p">))</span>
       <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
@@ -222,9 +266,16 @@
     <span class="k">return</span> <span class="n">results</span></div>
 
 
-  <span class="k">def</span><span class="w"> </span><span class="nf">_open</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;rb&quot;</span><span class="p">,</span> <span class="n">block_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">autocommit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache_options</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+  <span class="k">def</span><span class="w"> </span><span class="nf">_open</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"rb"</span><span class="p">,</span> <span class="n">block_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">autocommit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache_options</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">if</span> <span class="s1">'r'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mode</span> <span class="ow">or</span> <span class="s1">'+'</span> <span class="ow">in</span> <span class="n">mode</span><span class="p">:</span> <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_http</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+      <span class="c1"># http servers may not support the range requests random access relies on,</span>
+      <span class="c1">#  which we only discover mid-read, so we fetch the file once and serve it locally</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_materialize</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">:</span>
+      <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.implementations.local</span><span class="w"> </span><span class="kn">import</span> <span class="n">LocalFileOpener</span>
+      <span class="k">return</span> <span class="n">LocalFileOpener</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_materialized</span><span class="p">[</span><span class="n">path</span><span class="p">],</span> <span class="n">mode</span><span class="p">)</span>
     <span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pathmap</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-    <span class="k">if</span> <span class="s1">&#39;r&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mode</span><span class="p">:</span> <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">fs</span><span class="o">.</span><span class="n">_open</span><span class="p">(</span>
       <span class="n">fs_path</span><span class="p">,</span>
       <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
@@ -239,7 +290,7 @@
   <span class="k">def</span><span class="w"> </span><span class="nf">to_json</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
     <span class="bp">cls</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-    <span class="bp">cls</span> <span class="o">=</span> <span class="s1">&#39;.&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__module__</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">))</span>
+    <span class="bp">cls</span> <span class="o">=</span> <span class="s1">'.'</span><span class="o">.</span><span class="n">join</span><span class="p">((</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__module__</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">))</span>
     <span class="n">proto</span> <span class="o">=</span> <span class="p">(</span>
       <span class="bp">self</span><span class="o">.</span><span class="n">protocol</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
       <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">protocol</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span>
@@ -247,7 +298,7 @@
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
       <span class="nb">dict</span><span class="p">(</span>
-        <span class="o">**</span><span class="p">{</span><span class="s2">&quot;cls&quot;</span><span class="p">:</span> <span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;protocol&quot;</span><span class="p">:</span> <span class="n">proto</span><span class="p">,</span> <span class="s2">&quot;args&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage_args</span><span class="p">},</span>
+        <span class="o">**</span><span class="p">{</span><span class="s2">"cls"</span><span class="p">:</span> <span class="bp">cls</span><span class="p">,</span> <span class="s2">"protocol"</span><span class="p">:</span> <span class="n">proto</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage_args</span><span class="p">},</span>
         <span class="o">**</span><span class="nb">dict</span><span class="p">(</span>
           <span class="bp">self</span><span class="o">.</span><span class="n">storage_options</span><span class="p">,</span>
           <span class="n">pathmap</span><span class="o">=</span><span class="p">{</span>
@@ -266,17 +317,17 @@
     <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">_import_class</span><span class="p">,</span> <span class="n">get_filesystem_class</span>
     <span class="n">dic</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">blob</span><span class="p">)</span>
-    <span class="n">protocol</span> <span class="o">=</span> <span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;protocol&quot;</span><span class="p">)</span>
+    <span class="n">protocol</span> <span class="o">=</span> <span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"protocol"</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-      <span class="bp">cls</span> <span class="o">=</span> <span class="n">_import_class</span><span class="p">(</span><span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;cls&quot;</span><span class="p">))</span>
+      <span class="bp">cls</span> <span class="o">=</span> <span class="n">_import_class</span><span class="p">(</span><span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"cls"</span><span class="p">))</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
       <span class="bp">cls</span> <span class="o">=</span> <span class="n">get_filesystem_class</span><span class="p">(</span><span class="n">protocol</span><span class="p">)</span>
     <span class="k">if</span> <span class="bp">cls</span><span class="o">.</span><span class="n">from_json</span> <span class="o">==</span> <span class="n">MapperFileSystem</span><span class="o">.</span><span class="n">from_json</span><span class="p">:</span>
       <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
-        <span class="o">*</span><span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;args&quot;</span><span class="p">,</span> <span class="p">()),</span>
+        <span class="o">*</span><span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"args"</span><span class="p">,</span> <span class="p">()),</span>
         <span class="n">pathmap</span><span class="o">=</span><span class="p">{</span>
           <span class="n">path</span><span class="p">:</span> <span class="p">(</span><span class="n">ComposableAbstractFileSystem</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">fs</span><span class="p">)),</span> <span class="n">fo</span><span class="p">)</span>
-          <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="p">[</span><span class="n">fs</span><span class="p">,</span> <span class="n">fo</span><span class="p">]</span> <span class="ow">in</span> <span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;pathmap&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+          <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="p">[</span><span class="n">fs</span><span class="p">,</span> <span class="n">fo</span><span class="p">]</span> <span class="ow">in</span> <span class="n">dic</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'pathmap'</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="p">},</span>
         <span class="o">**</span><span class="n">dic</span><span class="p">,</span>
       <span class="p">)</span>

@@ -80,6 +80,7 @@
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.helpers.ensure_sync_coro"><code class="docutils literal notranslate"><span class="pre">ensure_sync_coro()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.helpers.ensure_sync_generator"><code class="docutils literal notranslate"><span class="pre">ensure_sync_generator()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.helpers.ensure_sync_wrapper"><code class="docutils literal notranslate"><span class="pre">ensure_sync_wrapper()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.helpers.finish_despite_cancellation"><code class="docutils literal notranslate"><span class="pre">finish_despite_cancellation()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.helpers.isasynccontextmanager"><code class="docutils literal notranslate"><span class="pre">isasynccontextmanager()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.helpers.iscontextmanager"><code class="docutils literal notranslate"><span class="pre">iscontextmanager()</span></code></a></li>
 </ul>
@@ -90,9 +91,15 @@
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.subprocess.stream_readline_to_queue"><code class="docutils literal notranslate"><span class="pre">stream_readline_to_queue()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.asyncio.html#module-appyter.ext.asyncio.test_event_loop">appyter.ext.asyncio.test_event_loop module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.test_event_loop.test_event_loop_runs_in_its_thread"><code class="docutils literal notranslate"><span class="pre">test_event_loop_runs_in_its_thread()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.test_event_loop.test_event_loop_slow_thread_start"><code class="docutils literal notranslate"><span class="pre">test_event_loop_slow_thread_start()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.asyncio.html#appyter-ext-asyncio-test-helpers-module">appyter.ext.asyncio.test_helpers module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.asyncio.html#module-appyter.ext.asyncio.test_subprocess">appyter.ext.asyncio.test_subprocess module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.test_subprocess.test_subprocess"><code class="docutils literal notranslate"><span class="pre">test_subprocess()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.asyncio.html#appyter.ext.asyncio.test_subprocess.test_subprocess_orphaned_stdout"><code class="docutils literal notranslate"><span class="pre">test_subprocess_orphaned_stdout()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.asyncio.html#module-appyter.ext.asyncio.try_n_times">appyter.ext.asyncio.try_n_times module</a><ul>
@@ -109,6 +116,11 @@
 <li class="toctree-l4"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.Json.convert"><code class="docutils literal notranslate"><span class="pre">Json.convert()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.Json.name"><code class="docutils literal notranslate"><span class="pre">Json.name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.Json.split_envvar_value"><code class="docutils literal notranslate"><span class="pre">Json.split_envvar_value()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.LazyDefaultGroup"><code class="docutils literal notranslate"><span class="pre">LazyDefaultGroup</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.LazyDefaultGroup.get_command"><code class="docutils literal notranslate"><span class="pre">LazyDefaultGroup.get_command()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.LazyDefaultGroup.list_commands"><code class="docutils literal notranslate"><span class="pre">LazyDefaultGroup.list_commands()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.click.html#appyter.ext.click.click_argument_setenv"><code class="docutils literal notranslate"><span class="pre">click_argument_setenv()</span></code></a></li>
@@ -240,10 +252,12 @@
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-chroot-module">appyter.ext.fsspec.test_chroot module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-drs-module">appyter.ext.fsspec.test_drs module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-fuse-module">appyter.ext.fsspec.test_fuse module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-fuse-wait-module">appyter.ext.fsspec.test_fuse_wait module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-fuseless-mount-module">appyter.ext.fsspec.test_fuseless_mount module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-mapperfs-module">appyter.ext.fsspec.test_mapperfs module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-overlayfs-module">appyter.ext.fsspec.test_overlayfs module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-pathmap-module">appyter.ext.fsspec.test_pathmap module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-s3fs-module">appyter.ext.fsspec.test_s3fs module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#appyter-ext-fsspec-test-sbfs-module">appyter.ext.fsspec.test_sbfs module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.fsspec.html#module-appyter.ext.fsspec.util">appyter.ext.fsspec.util module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.fsspec.html#appyter.ext.fsspec.util.fsspec_cp"><code class="docutils literal notranslate"><span class="pre">fsspec_cp()</span></code></a></li>
@@ -347,6 +361,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.socketio.html#module-appyter.ext.socketio.server">appyter.ext.socketio.server module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="appyter.ext.socketio.html#appyter.ext.socketio.server.AsyncServer"><code class="docutils literal notranslate"><span class="pre">AsyncServer</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="appyter.ext.socketio.html#appyter.ext.socketio.server.AsyncServer.can_forward"><code class="docutils literal notranslate"><span class="pre">AsyncServer.can_forward()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="appyter.ext.socketio.html#appyter.ext.socketio.server.AsyncServer.forward"><code class="docutils literal notranslate"><span class="pre">AsyncServer.forward()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="appyter.ext.socketio.html#appyter.ext.socketio.server.AsyncServer.on"><code class="docutils literal notranslate"><span class="pre">AsyncServer.on()</span></code></a></li>
 </ul>
@@ -356,17 +371,21 @@
 <li class="toctree-l2"><a class="reference internal" href="appyter.ext.socketio.html#module-appyter.ext.socketio">Module contents</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="appyter.ext.watchgod.html">appyter.ext.watchgod package</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchgod.html#submodules">Submodules</a></li>
-<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchgod.html#module-appyter.ext.watchgod.watcher">appyter.ext.watchgod.watcher module</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="appyter.ext.watchgod.html#appyter.ext.watchgod.watcher.GlobWatcher"><code class="docutils literal notranslate"><span class="pre">GlobWatcher</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="appyter.ext.watchgod.html#appyter.ext.watchgod.watcher.GlobWatcher.should_watch_dir"><code class="docutils literal notranslate"><span class="pre">GlobWatcher.should_watch_dir()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="appyter.ext.watchgod.html#appyter.ext.watchgod.watcher.GlobWatcher.should_watch_file"><code class="docutils literal notranslate"><span class="pre">GlobWatcher.should_watch_file()</span></code></a></li>
+<li class="toctree-l1"><a class="reference internal" href="appyter.ext.watchfiles.html">appyter.ext.watchfiles package</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchfiles.html#submodules">Submodules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchfiles.html#module-appyter.ext.watchfiles.filter">appyter.ext.watchfiles.filter module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.watchfiles.html#appyter.ext.watchfiles.filter.GlobFilter"><code class="docutils literal notranslate"><span class="pre">GlobFilter</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="appyter.ext.watchfiles.html#appyter.ext.watchfiles.filter.GlobFilter.should_watch_dir"><code class="docutils literal notranslate"><span class="pre">GlobFilter.should_watch_dir()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="appyter.ext.watchfiles.html#appyter.ext.watchfiles.filter.GlobFilter.should_watch_file"><code class="docutils literal notranslate"><span class="pre">GlobFilter.should_watch_file()</span></code></a></li>
 </ul>
 </li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchgod.html#module-appyter.ext.watchgod">Module contents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchfiles.html#module-appyter.ext.watchfiles.test_filter">appyter.ext.watchfiles.test_filter module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="appyter.ext.watchfiles.html#appyter.ext.watchfiles.test_filter.test_glob_filter"><code class="docutils literal notranslate"><span class="pre">test_glob_filter()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="appyter.ext.watchfiles.html#module-appyter.ext.watchfiles">Module contents</a></li>
 </ul>
 </li>
 </ul>
@@ -380,7 +399,10 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.aiohttp.run_app">
 <span class="sig-prename descclassname"><span class="pre">appyter.ext.aiohttp.</span></span><span class="sig-name descname"><span class="pre">run_app</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">app</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'127.0.0.1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">port</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/aiohttp.html#run_app"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.aiohttp.run_app" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Run the app until interrupted. SIGTERM (e.g. how kubernetes stops a pod) is handled like
+SIGINT, so that the app is shut down gracefully (e.g. its cleanup contexts run) rather than
+the process being killed outright.</p>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.aiohttp.with_app_running">
@@ -677,7 +699,16 @@ Produces an adhoc SSL cert and returns an SSL context for https in development.<
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.re.re_full">
 <span class="sig-prename descclassname"><span class="pre">appyter.ext.re.</span></span><span class="sig-name descname"><span class="pre">re_full</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">expr</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/re.html#re_full"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.re.re_full" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dd><p>An expression which must match the whole value (e.g. for a jsonschema pattern),
+the group matters: <cite>^a|b$</cite> would match anything starting with <cite>a</cite> or ending with <cite>b</cite></p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.re.re_fullmatch">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.re.</span></span><span class="sig-name descname"><span class="pre">re_fullmatch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">expr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flags</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/re.html#re_fullmatch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.re.re_fullmatch" title="Link to this definition">¶</a></dt>
+<dd><p>Whether the whole value (a str) matches the expression (e.g. a field’s constraint),
+unlike <cite>re.match(re_full(expr))</cite> a trailing newline isn’t ignored</p>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.re.slugify">
@@ -698,7 +729,8 @@ Produces an adhoc SSL cert and returns an SSL context for https in development.<
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.tempfile.mktemp">
 <span class="sig-prename descclassname"><span class="pre">appyter.ext.tempfile.</span></span><span class="sig-name descname"><span class="pre">mktemp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">suffix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'appyter-tmp'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/tempfile.html#mktemp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.tempfile.mktemp" title="Link to this definition">¶</a></dt>
-<dd><p>Same as tempfile.mktemp but with appyter prefix</p>
+<dd><p>The path of a new (empty) temporary file with the appyter prefix, unlike tempfile.mktemp
+the file is created (securely), so nobody else can create it first (e.g. a symlink)</p>
 </dd></dl>
 
 <dl class="py function">
@@ -709,6 +741,47 @@ if it doesn’t we’ll use mkdtemp. Also has a safety mechanism
 when dealing with mounts – it will not rmtree if the directory
 is a mounted directory (since this might remove files unintentially).</p>
 </dd></dl>
+
+</section>
+<section id="module-appyter.ext.test_importlib">
+<span id="appyter-ext-test-importlib-module"></span><h2>appyter.ext.test_importlib module<a class="headerlink" href="#module-appyter.ext.test_importlib" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.test_importlib.test_importdir_skips_tests">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.test_importlib.</span></span><span class="sig-name descname"><span class="pre">test_importdir_skips_tests</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monkeypatch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/test_importlib.html#test_importdir_skips_tests"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.test_importlib.test_importdir_skips_tests" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</section>
+<section id="module-appyter.ext.test_urllib">
+<span id="appyter-ext-test-urllib-module"></span><h2>appyter.ext.test_urllib module<a class="headerlink" href="#module-appyter.ext.test_urllib" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.test_urllib.test_executor_callback_url">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.test_urllib.</span></span><span class="sig-name descname"><span class="pre">test_executor_callback_url</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/test_urllib.html#test_executor_callback_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.test_urllib.test_executor_callback_url" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.test_urllib.test_uri_join_escapes_query_and_fragment">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.test_urllib.</span></span><span class="sig-name descname"><span class="pre">test_uri_join_escapes_query_and_fragment</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/test_urllib.html#test_uri_join_escapes_query_and_fragment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.test_urllib.test_uri_join_escapes_query_and_fragment" title="Link to this definition">¶</a></dt>
+<dd><p>a joined part can’t introduce a query string or fragment (e.g. fsspec options)</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.test_urllib.test_uri_root_without_fragment">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.test_urllib.</span></span><span class="sig-name descname"><span class="pre">test_uri_root_without_fragment</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/test_urllib.html#test_uri_root_without_fragment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.test_urllib.test_uri_root_without_fragment" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.test_urllib.test_uri_trailing_slash">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.test_urllib.</span></span><span class="sig-name descname"><span class="pre">test_uri_trailing_slash</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/test_urllib.html#test_uri_trailing_slash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.test_urllib.test_uri_trailing_slash" title="Link to this definition">¶</a></dt>
+<dd><p>servers may treat <cite>/a/</cite> and <cite>/a</cite> differently (e.g. GEO’s download endpoint), so we preserve it</p>
+</dd></dl>
+
+</section>
+<section id="module-appyter.ext.test_uuid">
+<span id="appyter-ext-test-uuid-module"></span><h2>appyter.ext.test_uuid module<a class="headerlink" href="#module-appyter.ext.test_uuid" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.test_uuid.test_sanitize_sha1sum">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.test_uuid.</span></span><span class="sig-name descname"><span class="pre">test_sanitize_sha1sum</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/test_uuid.html#test_sanitize_sha1sum"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.test_uuid.test_sanitize_sha1sum" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
 
 </section>
 <section id="module-appyter.ext.urllib">
@@ -1078,6 +1151,7 @@ is a mounted directory (since this might remove files unintentially).</p>
 </li>
 <li><a class="reference internal" href="#module-appyter.ext.re">appyter.ext.re module</a><ul>
 <li><a class="reference internal" href="#appyter.ext.re.re_full"><code class="docutils literal notranslate"><span class="pre">re_full()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.re.re_fullmatch"><code class="docutils literal notranslate"><span class="pre">re_fullmatch()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.re.slugify"><code class="docutils literal notranslate"><span class="pre">slugify()</span></code></a></li>
 </ul>
 </li>
@@ -1088,6 +1162,21 @@ is a mounted directory (since this might remove files unintentially).</p>
 <li><a class="reference internal" href="#module-appyter.ext.tempfile">appyter.ext.tempfile module</a><ul>
 <li><a class="reference internal" href="#appyter.ext.tempfile.mktemp"><code class="docutils literal notranslate"><span class="pre">mktemp()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.tempfile.tempdir"><code class="docutils literal notranslate"><span class="pre">tempdir()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-appyter.ext.test_importlib">appyter.ext.test_importlib module</a><ul>
+<li><a class="reference internal" href="#appyter.ext.test_importlib.test_importdir_skips_tests"><code class="docutils literal notranslate"><span class="pre">test_importdir_skips_tests()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-appyter.ext.test_urllib">appyter.ext.test_urllib module</a><ul>
+<li><a class="reference internal" href="#appyter.ext.test_urllib.test_executor_callback_url"><code class="docutils literal notranslate"><span class="pre">test_executor_callback_url()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.test_urllib.test_uri_join_escapes_query_and_fragment"><code class="docutils literal notranslate"><span class="pre">test_uri_join_escapes_query_and_fragment()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.test_urllib.test_uri_root_without_fragment"><code class="docutils literal notranslate"><span class="pre">test_uri_root_without_fragment()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.test_urllib.test_uri_trailing_slash"><code class="docutils literal notranslate"><span class="pre">test_uri_trailing_slash()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-appyter.ext.test_uuid">appyter.ext.test_uuid module</a><ul>
+<li><a class="reference internal" href="#appyter.ext.test_uuid.test_sanitize_sha1sum"><code class="docutils literal notranslate"><span class="pre">test_sanitize_sha1sum()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-appyter.ext.urllib">appyter.ext.urllib module</a><ul>

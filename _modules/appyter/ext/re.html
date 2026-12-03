@@ -37,16 +37,27 @@
 <div class="viewcode-block" id="re_full">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.re.re_full">[docs]</a>
 <span></span><span class="k">def</span><span class="w"> </span><span class="nf">re_full</span><span class="p">(</span><span class="n">expr</span><span class="p">):</span>
-  <span class="k">if</span> <span class="ow">not</span> <span class="n">expr</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;^&#39;</span><span class="p">):</span> <span class="n">expr</span> <span class="o">=</span> <span class="s1">&#39;^&#39;</span> <span class="o">+</span> <span class="n">expr</span>
-  <span class="k">if</span> <span class="ow">not</span> <span class="n">expr</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">&#39;$&#39;</span><span class="p">):</span> <span class="n">expr</span> <span class="o">=</span> <span class="n">expr</span> <span class="o">+</span> <span class="s1">&#39;$&#39;</span>
-  <span class="k">return</span> <span class="n">expr</span></div>
+<span class="w">  </span><span class="sd">''' An expression which must match the whole value (e.g. for a jsonschema pattern),</span>
+<span class="sd">  the group matters: `^a|b$` would match anything starting with `a` or ending with `b`</span>
+<span class="sd">  '''</span>
+  <span class="k">return</span> <span class="sa">f</span><span class="s2">"^(?:</span><span class="si">{</span><span class="n">expr</span><span class="si">}</span><span class="s2">)$"</span></div>
+
+
+<div class="viewcode-block" id="re_fullmatch">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.re.re_fullmatch">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">re_fullmatch</span><span class="p">(</span><span class="n">expr</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">flags</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Whether the whole value (a str) matches the expression (e.g. a field's constraint),</span>
+<span class="sd">  unlike `re.match(re_full(expr))` a trailing newline isn't ignored</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+  <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">re_full</span><span class="p">(</span><span class="n">expr</span><span class="p">),</span> <span class="n">value</span><span class="p">,</span> <span class="n">flags</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
 
 
 <div class="viewcode-block" id="slugify">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.re.slugify">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">slugify</span><span class="p">(</span><span class="n">s</span><span class="p">):</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-  <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;[^a-zA-Z0-9]+&#39;</span><span class="p">,</span> <span class="s1">&#39;_&#39;</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span></div>
+  <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">'[^a-zA-Z0-9]+'</span><span class="p">,</span> <span class="s1">'_'</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span></div>
 
 </pre></div>
 

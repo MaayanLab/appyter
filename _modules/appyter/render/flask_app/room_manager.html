@@ -35,16 +35,16 @@
           <div class="body" role="main">
             
   <h1>Source code for appyter.render.flask_app.room_manager</h1><div class="highlight"><pre>
-<span></span><span class="sd">&#39;&#39;&#39; Manage rooms</span>
+<span></span><span class="sd">''' Manage rooms</span>
 <span class="sd">NOTE: `rooms` state would need to be distributed if the</span>
 <span class="sd">server was distributed.</span>
-<span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">'''</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span><span class="p">,</span> <span class="n">on_disconnect</span>
 
 <span class="n">rooms</span> <span class="o">=</span> <span class="p">{}</span>
 
@@ -53,11 +53,11 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ensure_room</span><span class="p">(</span><span class="n">room</span><span class="p">):</span>
   <span class="k">global</span> <span class="n">rooms</span>
   <span class="k">if</span> <span class="n">room</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;creating room </span><span class="si">{</span><span class="n">room</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"creating room </span><span class="si">{</span><span class="n">room</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">rooms</span><span class="p">[</span><span class="n">room</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-      <span class="s1">&#39;users&#39;</span><span class="p">:</span> <span class="p">{},</span>
-      <span class="s1">&#39;clients&#39;</span><span class="p">:</span> <span class="nb">set</span><span class="p">(),</span>
-      <span class="s1">&#39;messages&#39;</span><span class="p">:</span> <span class="p">[],</span>
+      <span class="s1">'users'</span><span class="p">:</span> <span class="p">{},</span>
+      <span class="s1">'clients'</span><span class="p">:</span> <span class="nb">set</span><span class="p">(),</span>
+      <span class="s1">'messages'</span><span class="p">:</span> <span class="p">[],</span>
     <span class="p">}</span>
   <span class="k">return</span> <span class="n">rooms</span><span class="p">[</span><span class="n">room</span><span class="p">]</span></div>
 
@@ -67,10 +67,10 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">remove_client_from_room</span><span class="p">(</span><span class="n">room_id</span><span class="p">,</span> <span class="n">client_sid</span><span class="p">):</span>
   <span class="k">global</span> <span class="n">rooms</span>
   <span class="k">if</span> <span class="n">room_id</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">:</span>
-    <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">][</span><span class="s1">&#39;clients&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">client_sid</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">][</span><span class="s1">&#39;clients&#39;</span><span class="p">]:</span>
+    <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">][</span><span class="s1">'clients'</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">client_sid</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">][</span><span class="s1">'clients'</span><span class="p">]:</span>
       <span class="c1"># no more clients, close room</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;closing room </span><span class="si">{</span><span class="n">room_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"closing room </span><span class="si">{</span><span class="n">room_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
       <span class="k">del</span> <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">]</span></div>
 
 
@@ -78,26 +78,26 @@
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.room_manager.enter_room">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">enter_room</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">room_id</span><span class="p">):</span>
   <span class="n">room</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_room</span><span class="p">(</span><span class="n">room_id</span><span class="p">)</span>
-  <span class="k">if</span> <span class="n">client_sid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">room</span><span class="p">[</span><span class="s1">&#39;clients&#39;</span><span class="p">]:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;client </span><span class="si">{</span><span class="n">client_sid</span><span class="si">}</span><span class="s2"> joined room </span><span class="si">{</span><span class="n">room_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+  <span class="k">if</span> <span class="n">client_sid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">room</span><span class="p">[</span><span class="s1">'clients'</span><span class="p">]:</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"client </span><span class="si">{</span><span class="n">client_sid</span><span class="si">}</span><span class="s2"> joined room </span><span class="si">{</span><span class="n">room_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="c1"># add client to room and relay old messages to the client</span>
-    <span class="n">room</span><span class="p">[</span><span class="s1">&#39;clients&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">client_sid</span><span class="p">)</span>
+    <span class="n">room</span><span class="p">[</span><span class="s1">'clients'</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">client_sid</span><span class="p">)</span>
     <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">enter_room</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">room_id</span><span class="p">)</span>
     <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">client_sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">client_sess</span><span class="p">:</span>
-      <span class="n">client_uid</span> <span class="o">=</span> <span class="n">client_sess</span><span class="p">[</span><span class="s1">&#39;uid&#39;</span><span class="p">]</span>
-    <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">room</span><span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">][</span><span class="n">room</span><span class="p">[</span><span class="s1">&#39;users&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">client_uid</span><span class="p">,</span> <span class="mi">0</span><span class="p">):]:</span>
-      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="n">msg</span><span class="p">[</span><span class="s1">&#39;event&#39;</span><span class="p">],</span> <span class="n">msg</span><span class="p">[</span><span class="s1">&#39;data&#39;</span><span class="p">],</span> <span class="n">to</span><span class="o">=</span><span class="n">client_sid</span><span class="p">)</span>
-    <span class="n">room</span><span class="p">[</span><span class="s1">&#39;users&#39;</span><span class="p">][</span><span class="n">client_uid</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">room</span><span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">])</span></div>
+      <span class="n">client_uid</span> <span class="o">=</span> <span class="n">client_sess</span><span class="p">[</span><span class="s1">'uid'</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">room</span><span class="p">[</span><span class="s1">'messages'</span><span class="p">][</span><span class="n">room</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">client_uid</span><span class="p">,</span> <span class="mi">0</span><span class="p">):]:</span>
+      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="n">msg</span><span class="p">[</span><span class="s1">'event'</span><span class="p">],</span> <span class="n">msg</span><span class="p">[</span><span class="s1">'data'</span><span class="p">],</span> <span class="n">to</span><span class="o">=</span><span class="n">client_sid</span><span class="p">)</span>
+    <span class="n">room</span><span class="p">[</span><span class="s1">'users'</span><span class="p">][</span><span class="n">client_uid</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">room</span><span class="p">[</span><span class="s1">'messages'</span><span class="p">])</span></div>
 
 
 <div class="viewcode-block" id="ensure_joined">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.room_manager.ensure_joined">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ensure_joined</span><span class="p">(</span><span class="n">client_sid</span><span class="p">):</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">client_sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">client_sess</span><span class="p">:</span>
-    <span class="n">client_uid</span> <span class="o">=</span> <span class="n">client_sess</span><span class="p">[</span><span class="s1">&#39;uid&#39;</span><span class="p">]</span>
+    <span class="n">client_uid</span> <span class="o">=</span> <span class="n">client_sess</span><span class="p">[</span><span class="s1">'uid'</span><span class="p">]</span>
   <span class="c1">#</span>
   <span class="k">for</span> <span class="n">room_id</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">client_uid</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">][</span><span class="s1">&#39;users&#39;</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="n">client_uid</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">[</span><span class="n">room_id</span><span class="p">][</span><span class="s1">'users'</span><span class="p">]:</span>
       <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">room_id</span><span class="p">)</span></div>
 
 
@@ -114,7 +114,7 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">room_lock</span><span class="p">(</span><span class="n">room_id</span><span class="p">):</span>
   <span class="n">lock_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">())</span>
   <span class="n">room</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_room</span><span class="p">(</span><span class="n">room_id</span><span class="p">)</span>
-  <span class="n">room</span><span class="p">[</span><span class="s1">&#39;clients&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">lock_id</span><span class="p">)</span>
+  <span class="n">room</span><span class="p">[</span><span class="s1">'clients'</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">lock_id</span><span class="p">)</span>
   <span class="k">try</span><span class="p">:</span>
     <span class="k">yield</span>
   <span class="k">finally</span><span class="p">:</span>
@@ -124,19 +124,26 @@
 
 <div class="viewcode-block" id="on_join">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.room_manager.on_join">[docs]</a>
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">&#39;join&#39;</span><span class="p">)</span>
+<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">'join'</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_join</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">room_data</span><span class="p">):</span>
-  <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">room_data</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">:</span> <span class="n">room_data</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;_id&#39;</span><span class="p">:</span> <span class="n">room_data</span><span class="p">}</span>
-  <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">room_data</span><span class="p">[</span><span class="s1">&#39;_id&#39;</span><span class="p">])</span></div>
+  <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">room_data</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">:</span> <span class="n">room_data</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'_id'</span><span class="p">:</span> <span class="n">room_data</span><span class="p">}</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">room_data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">room_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_id'</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span> <span class="k">return</span>
+  <span class="c1"># only execution rooms can be joined (not e.g. the room of another client's sid)</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">sanitize_sha1sum</span>
+  <span class="n">room_id</span> <span class="o">=</span> <span class="n">sanitize_sha1sum</span><span class="p">(</span><span class="n">room_data</span><span class="p">[</span><span class="s1">'_id'</span><span class="p">])</span>
+  <span class="k">if</span> <span class="n">room_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="k">return</span>
+  <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">room_id</span><span class="p">)</span></div>
 
 
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">&#39;forward&#39;</span><span class="p">)</span>
+<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">'forward'</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="n">client_sid</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Record messages forwarded to rooms (only those which were allowed, see `AsyncServer.forward`)</span>
+<span class="sd">  '''</span>
   <span class="k">global</span> <span class="n">rooms</span>
-  <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s1">&#39;to&#39;</span><span class="p">]</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">:</span>
-    <span class="n">rooms</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s1">&#39;to&#39;</span><span class="p">]][</span><span class="s1">&#39;messages&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+  <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s1">'to'</span><span class="p">]</span> <span class="ow">in</span> <span class="n">rooms</span><span class="p">:</span>
+    <span class="n">rooms</span><span class="p">[</span><span class="n">data</span><span class="p">[</span><span class="s1">'to'</span><span class="p">]][</span><span class="s1">'messages'</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">&#39;disconnect&#39;</span><span class="p">)</span>
+<span class="nd">@on_disconnect</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_</span><span class="p">(</span><span class="n">client_sid</span><span class="p">):</span>
   <span class="k">for</span> <span class="n">room</span> <span class="ow">in</span> <span class="n">socketio</span><span class="o">.</span><span class="n">rooms</span><span class="p">(</span><span class="n">client_sid</span><span class="p">):</span>
     <span class="k">await</span> <span class="n">remove_client_from_room</span><span class="p">(</span><span class="n">room</span><span class="p">,</span> <span class="n">client_sid</span><span class="p">)</span>

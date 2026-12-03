@@ -46,22 +46,22 @@
 <div class="viewcode-block" id="join_routes">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.flask.join_routes">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">join_routes</span><span class="p">(</span><span class="o">*</span><span class="n">routes</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; Utility function for joining routes while striping extraneous slashes</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="k">return</span> <span class="s1">&#39;/&#39;</span> <span class="o">+</span> <span class="s1">&#39;/&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">route</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span> <span class="k">for</span> <span class="n">route</span> <span class="ow">in</span> <span class="n">routes</span> <span class="k">if</span> <span class="n">route</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)])</span></div>
+<span class="w">  </span><span class="sd">''' Utility function for joining routes while striping extraneous slashes</span>
+<span class="sd">  '''</span>
+  <span class="k">return</span> <span class="s1">'/'</span> <span class="o">+</span> <span class="s1">'/'</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">route</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span> <span class="k">for</span> <span class="n">route</span> <span class="ow">in</span> <span class="n">routes</span> <span class="k">if</span> <span class="n">route</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)])</span></div>
 
 
 <div class="viewcode-block" id="secure_filepath">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.flask.secure_filepath">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">secure_filepath</span><span class="p">(</span><span class="n">filepath</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; Ensures this will be a sanitized relative path</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="n">secured_filepath</span> <span class="o">=</span> <span class="n">safe_join</span><span class="p">(</span><span class="s1">&#39;.&#39;</span><span class="p">,</span> <span class="n">filepath</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">))</span>
-  <span class="k">assert</span> <span class="n">secured_filepath</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;Filepath wasn&#39;t secure&quot;</span>
+<span class="w">  </span><span class="sd">''' Ensures this will be a sanitized relative path</span>
+<span class="sd">  '''</span>
+  <span class="n">secured_filepath</span> <span class="o">=</span> <span class="n">safe_join</span><span class="p">(</span><span class="s1">'.'</span><span class="p">,</span> <span class="n">filepath</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">))</span>
+  <span class="k">assert</span> <span class="n">secured_filepath</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"Filepath wasn't secure"</span>
   <span class="n">secured_filepath</span> <span class="o">=</span> <span class="n">secured_filepath</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span>
   <span class="k">if</span> <span class="ow">not</span> <span class="n">secured_filepath</span><span class="p">:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Filepath became empty while securing&quot;</span><span class="p">)</span>
-    <span class="k">return</span> <span class="s1">&#39;&#39;</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Filepath became empty while securing"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s1">''</span>
   <span class="k">return</span> <span class="n">secured_filepath</span></div>
 
 
@@ -69,7 +69,7 @@
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.flask.secure_url">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">secure_url</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
   <span class="n">parsed</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-  <span class="k">assert</span> <span class="n">parsed</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">&#39;https&#39;</span><span class="p">,</span> <span class="s1">&#39;http&#39;</span><span class="p">,</span> <span class="s1">&#39;ftp&#39;</span><span class="p">},</span> <span class="s1">&#39;Invalid scheme&#39;</span>
+  <span class="k">assert</span> <span class="n">parsed</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">'https'</span><span class="p">,</span> <span class="s1">'http'</span><span class="p">,</span> <span class="s1">'ftp'</span><span class="p">},</span> <span class="s1">'Invalid scheme'</span>
   <span class="k">return</span> <span class="n">url</span></div>
 
 
@@ -88,8 +88,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">request_get</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
   <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">request</span><span class="p">)</span> <span class="o">==</span> <span class="nb">dict</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">request</span> <span class="k">else</span> <span class="n">default</span>
-  <span class="k">elif</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s1">&#39;method&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">request</span><span class="o">.</span><span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;GET&#39;</span><span class="p">:</span>
+  <span class="k">elif</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="s1">'method'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">request</span><span class="o">.</span><span class="n">method</span> <span class="o">==</span> <span class="s1">'GET'</span><span class="p">:</span>
       <span class="k">return</span> <span class="n">collapse</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">getlist</span><span class="p">(</span><span class="n">key</span><span class="p">))</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">args</span> <span class="k">else</span> <span class="n">default</span>
     <span class="k">elif</span> <span class="n">request</span><span class="o">.</span><span class="n">is_json</span><span class="p">:</span>
       <span class="k">return</span> <span class="n">request</span><span class="o">.</span><span class="n">json</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">json</span> <span class="k">else</span> <span class="n">default</span>
@@ -102,13 +102,13 @@
 <div class="viewcode-block" id="route_join_with_or_without_slash">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.flask.route_join_with_or_without_slash">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="o">*</span><span class="n">routes</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; Like @app.route but doesn&#39;t care about trailing slash or not</span>
-<span class="sd">  &#39;&#39;&#39;</span>
+<span class="w">  </span><span class="sd">''' Like @app.route but doesn't care about trailing slash or not</span>
+<span class="sd">  '''</span>
   <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
     <span class="n">routes_stripped</span> <span class="o">=</span> <span class="n">join_routes</span><span class="p">(</span><span class="o">*</span><span class="n">routes</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">routes_stripped</span><span class="p">:</span>
       <span class="n">blueprint</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="n">routes_stripped</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)(</span><span class="n">func</span><span class="p">)</span>
-    <span class="n">blueprint</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="n">routes_stripped</span> <span class="o">+</span> <span class="s1">&#39;/&#39;</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)(</span><span class="n">func</span><span class="p">)</span>
+    <span class="n">blueprint</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="n">routes_stripped</span> <span class="o">+</span> <span class="s1">'/'</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)(</span><span class="n">func</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">func</span>
   <span class="k">return</span> <span class="n">wrapper</span></div>
 
@@ -122,7 +122,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
       <span class="k">try</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">current_app</span>
-        <span class="k">if</span> <span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;DEBUG&#39;</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">'DEBUG'</span><span class="p">]:</span>
           <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
       <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
         <span class="k">pass</span>

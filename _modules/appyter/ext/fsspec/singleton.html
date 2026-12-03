@@ -42,17 +42,17 @@
 <div class="viewcode-block" id="SingletonFileSystem">
 <a class="viewcode-back" href="../../../../appyter.ext.fsspec.html#appyter.ext.fsspec.singleton.SingletonFileSystem">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SingletonFileSystem</span><span class="p">(</span><span class="n">ChrootFileSystem</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; Instantiation of a singleton filesystem will register it by protocol after which</span>
+<span class="w">  </span><span class="sd">''' Instantiation of a singleton filesystem will register it by protocol after which</span>
 <span class="sd">  the protocol can be used to re-instantiate the singleton instance. Serialization</span>
 <span class="sd">  works for this enabling the singleton to re-register itself across process boundaries.</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="n">root_marker</span> <span class="o">=</span> <span class="s1">&#39;&#39;</span>
+<span class="sd">  '''</span>
+  <span class="n">root_marker</span> <span class="o">=</span> <span class="s1">''</span>
 
   <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">proto</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">fs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
     <span class="k">global</span> <span class="n">_singletons</span>
     <span class="k">if</span> <span class="n">proto</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="n">protocol</span> <span class="o">==</span> <span class="s1">&#39;chroot&#39;</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;proto is required&#39;</span><span class="p">)</span>
+      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="n">protocol</span> <span class="o">==</span> <span class="s1">'chroot'</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'proto is required'</span><span class="p">)</span>
       <span class="n">proto</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="n">protocol</span>
     <span class="k">if</span> <span class="n">fs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
       <span class="n">fs</span> <span class="o">=</span> <span class="n">_singletons</span><span class="p">[</span><span class="n">proto</span><span class="p">]</span>
@@ -64,7 +64,7 @@
         <span class="k">def</span><span class="w"> </span><span class="nf">to_json</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
           <span class="k">global</span> <span class="n">_singletons</span>
           <span class="k">return</span> <span class="n">_singletons</span><span class="p">[</span><span class="n">proto</span><span class="p">]</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span>
-      <span class="n">SingletonFileSystem_</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="s1">&#39;SingletonFileSystem&#39;</span>
+      <span class="n">SingletonFileSystem_</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="s1">'SingletonFileSystem'</span>
       <span class="n">fsspec</span><span class="o">.</span><span class="n">register_implementation</span><span class="p">(</span><span class="n">proto</span><span class="p">,</span> <span class="n">SingletonFileSystem_</span><span class="p">)</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">protocol</span> <span class="o">=</span> <span class="n">proto</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">stack_count</span> <span class="o">=</span> <span class="mi">0</span>

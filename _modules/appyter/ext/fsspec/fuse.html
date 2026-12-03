@@ -40,23 +40,129 @@
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_fuser_class</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' fsspec's FUSEr treats any open without O_WRONLY as a read-only open, so</span>
+<span class="sd">  files opened for reading and writing (e.g. python's `open(f, 'w+b')`, used by PIL)</span>
+<span class="sd">  can't be written once they exist, and newly created files can't be read back</span>
+<span class="sd">  while they're open (as HDF5 does). It also truncates the stored file without</span>
+<span class="sd">  truncating handles which are already open on it, which the kernel relies on</span>
+<span class="sd">  when it sends O_TRUNC as a separate truncate after the open.</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.fuse</span><span class="w"> </span><span class="kn">import</span> <span class="n">FUSEr</span>
+  <span class="k">class</span><span class="w"> </span><span class="nc">AppyterFUSEr</span><span class="p">(</span><span class="n">FUSEr</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+      <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span> <span class="o">=</span> <span class="p">{}</span> <span class="c1"># fh -&gt; path of handles open for writing</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
+      <span class="k">return</span> <span class="s1">''</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">root</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_open_writable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">readable</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+      <span class="c1"># files opened O_RDWR (e.g. by HDF5) get read back while they're being written</span>
+      <span class="k">if</span> <span class="n">readable</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+          <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'wb+'</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">NotImplementedError</span><span class="p">,</span> <span class="n">io</span><span class="o">.</span><span class="n">UnsupportedOperation</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">):</span>
+          <span class="k">pass</span>
+      <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">fi</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+      <span class="c1"># fusepy doesn't give us the open flags here, so we assume the file may be read back</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"create </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">oct</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="n">fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fn</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">touch</span><span class="p">(</span><span class="n">fn</span><span class="p">)</span> <span class="c1"># OS will want to get attributes immediately</span>
+      <span class="n">fh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">counter</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">[</span><span class="n">fh</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open_writable</span><span class="p">(</span><span class="n">fn</span><span class="p">)</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">counter</span> <span class="o">+=</span> <span class="mi">1</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="p">[</span><span class="n">fh</span><span class="p">]</span> <span class="o">=</span> <span class="n">fn</span>
+      <span class="k">return</span> <span class="n">fh</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">open</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">flags</span><span class="p">):</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"open </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">oct</span><span class="p">(</span><span class="n">flags</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="n">fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fn</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+      <span class="n">access</span> <span class="o">=</span> <span class="n">flags</span> <span class="o">&amp;</span> <span class="n">os</span><span class="o">.</span><span class="n">O_ACCMODE</span>
+      <span class="k">if</span> <span class="n">access</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDONLY</span><span class="p">:</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span>
+      <span class="k">elif</span> <span class="n">flags</span> <span class="o">&amp;</span> <span class="n">os</span><span class="o">.</span><span class="n">O_APPEND</span><span class="p">:</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'ab'</span><span class="p">)</span>
+      <span class="k">elif</span> <span class="n">flags</span> <span class="o">&amp;</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">:</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open_writable</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="n">access</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDWR</span><span class="p">)</span>
+      <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># the kernel usually sends O_TRUNC as a separate truncate after the open,</span>
+        <span class="c1">#  so we must preserve the existing contents for in-place edits;</span>
+        <span class="c1">#  filesystems which can't do that fall back to overwriting the file</span>
+        <span class="k">try</span><span class="p">:</span>
+          <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'rb+'</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">NotImplementedError</span><span class="p">,</span> <span class="n">io</span><span class="o">.</span><span class="n">UnsupportedOperation</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">):</span>
+          <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open_writable</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="n">access</span> <span class="o">==</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDWR</span><span class="p">)</span>
+      <span class="n">fh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">counter</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">[</span><span class="n">fh</span><span class="p">]</span> <span class="o">=</span> <span class="n">f</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">counter</span> <span class="o">+=</span> <span class="mi">1</span>
+      <span class="k">if</span> <span class="n">access</span> <span class="o">!=</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDONLY</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="p">[</span><span class="n">fh</span><span class="p">]</span> <span class="o">=</span> <span class="n">fn</span>
+      <span class="k">return</span> <span class="n">fh</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">truncate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">length</span><span class="p">,</span> <span class="n">fh</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"truncate </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">length</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">fh</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="n">fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fn</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+      <span class="n">writers</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">[</span><span class="n">h</span><span class="p">]</span> <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="n">fn</span> <span class="ow">and</span> <span class="n">h</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">]</span>
+      <span class="k">if</span> <span class="n">writers</span><span class="p">:</span>
+        <span class="c1"># the open handles get committed when they're released, so they must be truncated</span>
+        <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">writers</span><span class="p">:</span>
+          <span class="n">f</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span><span class="n">length</span><span class="p">)</span>
+      <span class="k">elif</span> <span class="n">length</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">touch</span><span class="p">(</span><span class="n">fn</span><span class="p">)</span>
+      <span class="k">else</span><span class="p">:</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'rb+'</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+          <span class="n">f</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span><span class="n">length</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">release</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">fh</span><span class="p">):</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">fh</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+      <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">fh</span><span class="p">)</span>
+  <span class="k">return</span> <span class="n">AppyterFUSEr</span>
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_fuse_run</span><span class="p">(</span><span class="n">fs_json</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">mount_dir</span><span class="p">):</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">fsspec.fuse</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.ext.fsspec</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.event_loop</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.event_loop</span><span class="w"> </span><span class="kn">import</span> <span class="n">with_event_loop</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.spec.composable</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComposableAbstractFileSystem</span>
+  <span class="c1"># a forked process inherits the parent's event loop but not the thread running it,</span>
+  <span class="c1">#  so we start our own</span>
+  <span class="n">appyter</span><span class="o">.</span><span class="n">ext</span><span class="o">.</span><span class="n">asyncio</span><span class="o">.</span><span class="n">event_loop</span><span class="o">.</span><span class="n">_LOOP</span> <span class="o">=</span> <span class="kc">None</span>
   <span class="k">with</span> <span class="n">with_event_loop</span><span class="p">():</span>
     <span class="n">fs</span> <span class="o">=</span> <span class="n">ComposableAbstractFileSystem</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="n">fs_json</span><span class="p">)</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;preparing </span><span class="si">{</span><span class="n">fs</span><span class="si">}</span><span class="s1">..&#39;</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s1">'preparing </span><span class="si">{</span><span class="n">fs</span><span class="si">}</span><span class="s1">..'</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">fs</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">&#39;launching fuse..&#39;</span><span class="p">)</span>
-      <span class="n">fsspec</span><span class="o">.</span><span class="n">fuse</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">mount_dir</span><span class="p">)</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">&#39;teardown..&#39;</span><span class="p">)</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'launching fuse..'</span><span class="p">)</span>
+      <span class="n">fsspec</span><span class="o">.</span><span class="n">fuse</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">mount_dir</span><span class="p">,</span> <span class="n">ops_class</span><span class="o">=</span><span class="n">_fuser_class</span><span class="p">())</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s1">'teardown..'</span><span class="p">)</span>
+
+<span class="c1"># how long to wait for a fuse mount to be ready: starting the process (python, the filesystem's</span>
+<span class="c1">#  imports &amp; connection) can take several seconds on a busy node</span>
+<span class="n">MOUNT_TIMEOUT</span> <span class="o">=</span> <span class="mi">120</span>
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_wait_for</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span> <span class="n">proc</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">what</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Wait for `ready()` while the fuse process is alive, failing as soon as it exits</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+  <span class="n">loop</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span>
+  <span class="n">deadline</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">+</span> <span class="n">timeout</span>
+  <span class="n">delay</span> <span class="o">=</span> <span class="mf">0.05</span>
+  <span class="k">while</span> <span class="ow">not</span> <span class="n">ready</span><span class="p">():</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">proc</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
+      <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fuse process exited (</span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">exitcode</span><span class="si">}</span><span class="s2">) before </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">loop</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">deadline</span><span class="p">:</span>
+      <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> took more than </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">delay</span><span class="p">)</span>
+    <span class="n">delay</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">delay</span> <span class="o">*</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 
 <div class="viewcode-block" id="fs_mount">
 <a class="viewcode-back" href="../../../../appyter.ext.fsspec.html#appyter.ext.fsspec.fuse.fs_mount">[docs]</a>
 <span class="nd">@contextlib</span><span class="o">.</span><span class="n">asynccontextmanager</span>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">fs_mount</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">mount_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">fs_mount</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span><span class="o">=</span><span class="s1">''</span><span class="p">,</span> <span class="n">mount_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">signal</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
@@ -65,30 +171,30 @@
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">tempdir</span>
   <span class="k">def</span><span class="w"> </span><span class="nf">assert_true</span><span class="p">(</span><span class="n">val</span><span class="p">):</span> <span class="k">assert</span> <span class="n">val</span>
   <span class="k">with</span> <span class="n">tempdir</span><span class="p">(</span><span class="n">mount_dir</span><span class="p">)</span> <span class="k">as</span> <span class="n">mount_dir</span><span class="p">:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;mounting </span><span class="si">{</span><span class="n">fs</span><span class="si">}</span><span class="s1"> onto </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s1">'mounting </span><span class="si">{</span><span class="n">fs</span><span class="si">}</span><span class="s1"> onto </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
     <span class="n">proc</span> <span class="o">=</span> <span class="n">mp</span><span class="o">.</span><span class="n">Process</span><span class="p">(</span>
       <span class="n">target</span><span class="o">=</span><span class="n">_fuse_run</span><span class="p">,</span>
       <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">to_json</span><span class="p">(),</span> <span class="nb">str</span><span class="p">(</span><span class="n">fs_path</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">mount_dir</span><span class="p">)),</span>
     <span class="p">)</span>
     <span class="n">proc</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
-      <span class="k">await</span> <span class="n">async_try_n_times</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">ensure_async</span><span class="p">(</span><span class="k">lambda</span> <span class="n">path</span><span class="p">:</span> <span class="n">assert_true</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">is_mount</span><span class="p">())),</span> <span class="n">mount_dir</span><span class="p">)</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;fs mount ready on </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+      <span class="k">await</span> <span class="n">_wait_for</span><span class="p">(</span><span class="n">mount_dir</span><span class="o">.</span><span class="n">is_mount</span><span class="p">,</span> <span class="n">proc</span><span class="p">,</span> <span class="n">MOUNT_TIMEOUT</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"mounting </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fs mount ready on </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
       <span class="k">yield</span> <span class="n">mount_dir</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
       <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
       <span class="k">raise</span>
     <span class="k">finally</span><span class="p">:</span>
       <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">:</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;unmounting fs from </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unmounting fs from </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGINT</span><span class="p">)</span> <span class="c1"># SIGINT cleanly stops fsspec.fuse.run</span>
-        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;waiting for process to end&quot;</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"waiting for process to end"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
           <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">join</span><span class="p">)(</span><span class="mi">30</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">TimeoutError</span><span class="p">:</span>
           <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGTERM</span><span class="p">)</span> <span class="c1"># SIGTERM unclean stop</span>
         <span class="k">await</span> <span class="n">async_try_n_times</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">ensure_async</span><span class="p">(</span><span class="k">lambda</span> <span class="n">path</span><span class="p">:</span> <span class="n">assert_true</span><span class="p">(</span><span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_mount</span><span class="p">())),</span> <span class="n">mount_dir</span><span class="p">)</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;done&quot;</span><span class="p">)</span></div>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"done"</span><span class="p">)</span></div>
 
 </pre></div>
 

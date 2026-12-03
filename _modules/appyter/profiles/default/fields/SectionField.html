@@ -39,14 +39,14 @@
 <div class="viewcode-block" id="SectionField">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.SectionField.SectionField">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SectionField</span><span class="p">(</span><span class="n">Field</span><span class="p">):</span>
-<span class="w">  </span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="w">  </span><span class="sa">r</span><span class="sd">'''</span>
 <span class="sd">  Representing section header which other fields can be a part of</span>
 
 <span class="sd">  .. code-block:: python</span>
 
 <span class="sd">    %%appyter hide_code</span>
-<span class="sd">      {% do SectionField(name=&#39;section1&#39;, title=&#39;My Section&#39;, subtitle=&#39;is awesome&#39;) %}</span>
-<span class="sd">      {% set x = IntField(name=&#39;int1&#39;, label=&#39;My Int&#39;, section=&#39;section1&#39;) %}</span>
+<span class="sd">      {% do SectionField(name='section1', title='My Section', subtitle='is awesome') %}</span>
+<span class="sd">      {% set x = IntField(name='int1', label='My Int', section='section1') %}</span>
 
 <span class="sd">  :param name: (str) A name that will be used to refer to the object as a variable and in the HTML form.</span>
 <span class="sd">  :param title: (str) A human readable title for the section</span>
@@ -54,14 +54,14 @@
 <span class="sd">  :param img: (str) The path to an image used in the field relative to the static folder</span>
 <span class="sd">  :param icon: (str) A font-awesome icon identifier, used if img is not provided</span>
 <span class="sd">  :param \**kwargs: Additional keyword arguments used by other fields</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s1">&#39;cogs&#39;</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="sd">  '''</span>
+  <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="s1">'cogs'</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">icon</span><span class="o">=</span><span class="n">icon</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-    <span class="bp">self</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;section&#39;</span>
+    <span class="bp">self</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'section'</span>
 
   <span class="nd">@property</span>
   <span class="k">def</span><span class="w"> </span><span class="nf">raw_value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-    <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">&#39;DescriptionField has no value&#39;</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">'DescriptionField has no value'</span><span class="p">)</span>
 
 <div class="viewcode-block" id="SectionField.to_jsonschema">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.SectionField.SectionField.to_jsonschema">[docs]</a>

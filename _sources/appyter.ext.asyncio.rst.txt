@@ -36,6 +36,14 @@ appyter.ext.asyncio.subprocess module
    :undoc-members:
    :show-inheritance:
 
+appyter.ext.asyncio.test\_event\_loop module
+--------------------------------------------
+
+.. automodule:: appyter.ext.asyncio.test_event_loop
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.ext.asyncio.test\_helpers module
 ----------------------------------------
 

@@ -39,12 +39,12 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.upload</span><span class="w"> </span><span class="kn">import</span> <span class="n">upload_from_request</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">secure_filepath</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.re</span><span class="w"> </span><span class="kn">import</span> <span class="n">re_full</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.re</span><span class="w"> </span><span class="kn">import</span> <span class="n">re_full</span><span class="p">,</span> <span class="n">re_fullmatch</span>
 
 <div class="viewcode-block" id="FileField">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">FileField</span><span class="p">(</span><span class="n">Field</span><span class="p">):</span>
-<span class="w">  </span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="w">  </span><span class="sa">r</span><span class="sd">'''</span>
 <span class="sd">  Representing a File URL.</span>
 
 <span class="sd">  The field ends up being a string of the file path, which will be relative to the appyter notebook.</span>
@@ -52,7 +52,7 @@
 <span class="sd">  .. code-block:: python</span>
 
 <span class="sd">    import pandas as pd</span>
-<span class="sd">    df = pd.read_csv({{ FileField(name=&#39;my-csv&#39;, label=&#39;My CSV&#39;) }})</span>
+<span class="sd">    df = pd.read_csv({{ FileField(name='my-csv', label='My CSV') }})</span>
 
 <span class="sd">  Importantly, a FileField ultimately resolves to a URL supporting several schemes. Appyters ensure</span>
 <span class="sd">   that url is available as an actual file when the appyter executes.</span>
@@ -65,12 +65,12 @@
 <span class="sd">  :param default: (str) A default value as an example and for use during prototyping</span>
 <span class="sd">  :param storage: (Optional[str]) A storage prefix for browsing</span>
 <span class="sd">  :param examples: (Optional[Dict[str, str]]) Named url paths to example files to upload</span>
-<span class="sd">    paths can be relative i.e. `{ &quot;my_file.txt&quot;: url_for(&#39;static&#39;, filename=&#39;my_file.txt&#39;) }`, or a remote url.</span>
+<span class="sd">    paths can be relative i.e. `{ "my_file.txt": url_for('static', filename='my_file.txt') }`, or a remote url.</span>
 <span class="sd">  :param section: (Optional[str]) The name of a SectionField for which to nest this field under, defaults to a root SectionField</span>
 <span class="sd">  :param value: (INTERNAL Any) The raw value of the field (from the form for instance)</span>
-<span class="sd">  :param \**kwargs: Remaining arguments passed down to :class:`appyter.fields.Field`&#39;s constructor.</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">constraint</span><span class="o">=</span><span class="sa">r</span><span class="s1">&#39;.*&#39;</span><span class="p">,</span> <span class="n">valid_schemes</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;drs&#39;</span><span class="p">,</span> <span class="s1">&#39;s3&#39;</span><span class="p">,</span> <span class="s1">&#39;gs&#39;</span><span class="p">,</span> <span class="s1">&#39;ftp&#39;</span><span class="p">,</span> <span class="s1">&#39;http&#39;</span><span class="p">,</span> <span class="s1">&#39;https&#39;</span><span class="p">,</span> <span class="s1">&#39;storage&#39;</span><span class="p">,</span> <span class="s1">&#39;user&#39;</span><span class="p">],</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="sd">  :param \**kwargs: Remaining arguments passed down to :class:`appyter.fields.Field`'s constructor.</span>
+<span class="sd">  '''</span>
+  <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">constraint</span><span class="o">=</span><span class="sa">r</span><span class="s1">'.*'</span><span class="p">,</span> <span class="n">valid_schemes</span><span class="o">=</span><span class="p">[</span><span class="s1">'drs'</span><span class="p">,</span> <span class="s1">'s3'</span><span class="p">,</span> <span class="s1">'gs'</span><span class="p">,</span> <span class="s1">'ftp'</span><span class="p">,</span> <span class="s1">'http'</span><span class="p">,</span> <span class="s1">'https'</span><span class="p">,</span> <span class="s1">'storage'</span><span class="p">,</span> <span class="s1">'user'</span><span class="p">],</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
       <span class="n">constraint</span><span class="o">=</span><span class="n">constraint</span><span class="p">,</span>
       <span class="n">default</span><span class="o">=</span><span class="n">default</span><span class="p">,</span>
@@ -80,31 +80,54 @@
 
   <span class="nd">@property</span>
   <span class="k">def</span><span class="w"> </span><span class="nf">raw_value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">])</span> <span class="o">==</span> <span class="nb">str</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]:</span>
-      <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'value'</span><span class="p">])</span> <span class="o">==</span> <span class="nb">str</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'value'</span><span class="p">]:</span>
+      <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'value'</span><span class="p">]</span>
     <span class="k">else</span><span class="p">:</span>
       <span class="k">return</span> <span class="kc">None</span>
 
-<div class="viewcode-block" id="FileField.prepare_uri">
-<a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.prepare_uri">[docs]</a>
-  <span class="k">def</span><span class="w"> </span><span class="nf">prepare_uri</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw_value</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&#39;&#39;&#39; The fully resolved URI for this file</span>
-<span class="sd">    &#39;&#39;&#39;</span>
+  <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_uri</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw_value</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">raw_value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="k">return</span> <span class="kc">None</span>
     <span class="n">uri_parsed</span> <span class="o">=</span> <span class="n">URI</span><span class="p">(</span><span class="n">raw_value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">&#39;_config&#39;</span><span class="p">][</span><span class="s1">&#39;SAFE_MODE&#39;</span><span class="p">]:</span>
+      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'SAFE_MODE'</span><span class="p">]:</span>
         <span class="n">uri_parsed</span> <span class="o">=</span> <span class="p">(</span>
-          <span class="n">URI</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">&#39;_config&#39;</span><span class="p">][</span><span class="s1">&#39;PUBLIC_URL&#39;</span><span class="p">])</span>
-            <span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">&#39;static&#39;</span><span class="p">,</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+          <span class="n">URI</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'PUBLIC_URL'</span><span class="p">])</span>
+            <span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'static'</span><span class="p">,</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
             <span class="o">.</span><span class="n">with_query_string</span><span class="p">(</span><span class="n">uri_parsed</span><span class="o">.</span><span class="n">query_string</span><span class="p">)</span>
             <span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="n">secure_filepath</span><span class="p">(</span><span class="n">uri_parsed</span><span class="o">.</span><span class="n">fragment_name</span> <span class="ow">or</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
             <span class="o">.</span><span class="n">with_fragment_query_string</span><span class="p">(</span><span class="n">uri_parsed</span><span class="o">.</span><span class="n">fragment_query_string</span><span class="p">)</span>
         <span class="p">)</span>
       <span class="k">else</span><span class="p">:</span>
-        <span class="n">uri_parsed</span> <span class="o">=</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">with_scheme</span><span class="p">(</span><span class="s1">&#39;file&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="n">raw_value</span><span class="p">)</span>
+        <span class="n">uri_parsed</span> <span class="o">=</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">with_scheme</span><span class="p">(</span><span class="s1">'file'</span><span class="p">)</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="n">raw_value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">fragment_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
       <span class="n">uri_parsed</span> <span class="o">=</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="n">uri_parsed</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">uri_parsed</span>
+
+  <span class="k">def</span><span class="w"> </span><span class="nf">_trusted_uris</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">''' The uris provided by the appyter's author (the default &amp; examples)</span>
+<span class="sd">    '''</span>
+    <span class="n">trusted</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'default'</span><span class="p">),</span> <span class="o">*</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'examples'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">()]:</span>
+      <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span> <span class="n">trusted</span> <span class="o">+=</span> <span class="p">[</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">t</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">str</span><span class="p">)]</span>
+      <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span> <span class="n">trusted</span> <span class="o">+=</span> <span class="n">t</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_prepare_uri</span><span class="p">(</span><span class="n">t</span><span class="p">))</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">trusted</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
+
+<div class="viewcode-block" id="FileField.prepare_uri">
+<a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.prepare_uri">[docs]</a>
+  <span class="k">def</span><span class="w"> </span><span class="nf">prepare_uri</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw_value</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">''' The fully resolved URI for this file</span>
+<span class="sd">    '''</span>
+    <span class="n">uri_parsed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_uri</span><span class="p">(</span><span class="n">raw_value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">uri_parsed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'SAFE_MODE'</span><span class="p">]:</span>
+      <span class="c1"># the fragment is the file's name in the execution's directory, it can't go elsewhere</span>
+      <span class="c1">#  (e.g. `#/etc/passwd`, `#../x`, an AssertionError is raised for those)</span>
+      <span class="k">if</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">:</span>
+        <span class="n">uri_parsed</span> <span class="o">=</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="n">secure_filepath</span><span class="p">(</span><span class="n">uri_parsed</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">))</span>
+      <span class="c1"># fragment query strings are fsspec options (e.g. headers, endpoint_url, credentials),</span>
+      <span class="c1">#  only the appyter's author may provide those</span>
+      <span class="k">if</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">fragment_query_string</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">uri_parsed</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trusted_uris</span><span class="p">():</span>
+        <span class="n">uri_parsed</span> <span class="o">=</span> <span class="n">uri_parsed</span><span class="o">.</span><span class="n">with_fragment_query_string</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">uri_parsed</span></div>
 
 
@@ -115,18 +138,18 @@
 <div class="viewcode-block" id="FileField.prepare">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.prepare">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">prepare</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">req</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&#39;&#39;&#39; Convert file in request into URI</span>
-<span class="sd">    &#39;&#39;&#39;</span>
+<span class="w">    </span><span class="sd">''' Convert file in request into URI</span>
+<span class="sd">    '''</span>
     <span class="n">data_path</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="c1"># get data from request upload</span>
-    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="s1">&#39;files&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
-      <span class="n">data_path</span> <span class="o">=</span> <span class="n">upload_from_request</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">])</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="s1">'files'</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+      <span class="n">data_path</span> <span class="o">=</span> <span class="n">upload_from_request</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'name'</span><span class="p">])</span>
     <span class="c1"># fallback to default (URI in request)</span>
-    <span class="k">if</span> <span class="n">data_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="n">data_path</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">req</span><span class="p">)[</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]]</span>
+    <span class="k">if</span> <span class="n">data_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="n">data_path</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">req</span><span class="p">)[</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]]</span>
     <span class="n">data_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepare_uri</span><span class="p">(</span><span class="n">data_path</span><span class="p">)</span>
-    <span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_path</span><span class="p">)}</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_path</span><span class="p">)}</span>
     <span class="k">if</span> <span class="n">data_path</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">:</span>
-      <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">({</span> <span class="sa">f</span><span class="s2">&quot;_file:</span><span class="si">{</span><span class="n">data_path</span><span class="o">.</span><span class="n">fragment_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_path</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="kc">None</span><span class="p">))})</span>
+      <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">({</span> <span class="sa">f</span><span class="s2">"_file:</span><span class="si">{</span><span class="n">data_path</span><span class="o">.</span><span class="n">fragment_path</span><span class="si">}</span><span class="s2">"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_path</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="kc">None</span><span class="p">))})</span>
     <span class="k">return</span> <span class="n">data</span></div>
 
 
@@ -134,12 +157,12 @@
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.constraint">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">constraint</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-      <span class="k">return</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;required&#39;</span><span class="p">)</span>
+      <span class="k">return</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'required'</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">&#39;_config&#39;</span><span class="p">][</span><span class="s1">&#39;SAFE_MODE&#39;</span><span class="p">]:</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;valid_schemes&#39;</span><span class="p">]:</span>
+      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_env</span><span class="o">.</span><span class="n">globals</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'SAFE_MODE'</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'valid_schemes'</span><span class="p">]:</span>
           <span class="k">return</span> <span class="kc">False</span>
-      <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">re_full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;constraint&#39;</span><span class="p">]),</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">)</span></div>
+      <span class="k">return</span> <span class="n">re_fullmatch</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'constraint'</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">)</span></div>
 
 
   <span class="nd">@property</span>
@@ -149,7 +172,7 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">constraint</span><span class="p">():</span>
       <span class="k">raise</span> <span class="n">FieldConstraintException</span><span class="p">(</span>
         <span class="n">field</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">field</span><span class="p">,</span>
-        <span class="n">field_name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">],</span>
+        <span class="n">field_name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'name'</span><span class="p">],</span>
         <span class="n">value</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">raw_value</span><span class="p">,</span>
       <span class="p">)</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">fragment_path</span>
@@ -158,7 +181,7 @@
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.to_cwl">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">to_cwl</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">to_cwl</span><span class="p">()</span>
-    <span class="n">schema</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;File</span><span class="si">{</span><span class="s1">&#39;&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;required&#39;</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">True</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;?&#39;</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="n">schema</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"File</span><span class="si">{</span><span class="s1">''</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'required'</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">True</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'?'</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="n">schema</span></div>
 
 
@@ -166,9 +189,9 @@
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.to_cwl_value">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">to_cwl_value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="k">return</span> <span class="p">{</span>
-      <span class="s1">&#39;class&#39;</span><span class="p">:</span> <span class="s1">&#39;File&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;path&#39;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span>
-      <span class="s1">&#39;name&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">,</span>
+      <span class="s1">'class'</span><span class="p">:</span> <span class="s1">'File'</span><span class="p">,</span>
+      <span class="s1">'path'</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">with_fragment_path</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span>
+      <span class="s1">'name'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">uri</span><span class="o">.</span><span class="n">fragment_path</span><span class="p">,</span>
     <span class="p">}</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
@@ -176,7 +199,7 @@
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.FileField.FileField.to_jsonschema">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">to_jsonschema</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">to_jsonschema</span><span class="p">()</span>
-    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;constraint&#39;</span><span class="p">):</span> <span class="n">schema</span><span class="p">[</span><span class="s1">&#39;pattern&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">re_full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;constraint&#39;</span><span class="p">])</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'constraint'</span><span class="p">):</span> <span class="n">schema</span><span class="p">[</span><span class="s1">'pattern'</span><span class="p">]</span> <span class="o">=</span> <span class="n">re_full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'constraint'</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">schema</span></div>
 
 

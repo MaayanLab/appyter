@@ -35,13 +35,16 @@
           <div class="body" role="main">
             
   <h1>Source code for appyter.render.flask_app.upload</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_fs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">request</span><span class="p">,</span> <span class="n">jsonify</span><span class="p">,</span> <span class="n">abort</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_async</span><span class="p">,</span> <span class="n">ensure_sync</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextManagerAsHandle</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
@@ -49,97 +52,174 @@
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">core</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span><span class="p">,</span> <span class="n">on_disconnect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.prepare</span><span class="w"> </span><span class="kn">import</span> <span class="n">prepare_storage</span><span class="p">,</span> <span class="n">prepare_request</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">secure_filepath</span><span class="p">,</span> <span class="n">route_join_with_or_without_slash</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.hashlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">sha1sum_io</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_uuid</span>
 
 <span class="c1"># organize file by content hash</span>
 <div class="viewcode-block" id="organize_file_content">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.organize_file_content">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">organize_file_content</span><span class="p">(</span><span class="n">data_fs</span><span class="p">,</span> <span class="n">tmp_fs</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-  <span class="k">with</span> <span class="n">tmp_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="s1">&#39;rb&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+  <span class="k">with</span> <span class="n">tmp_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
     <span class="n">content_hash</span> <span class="o">=</span> <span class="n">sha1sum_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
   <span class="k">if</span> <span class="ow">not</span> <span class="n">data_fs</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">content_hash</span><span class="p">):</span>
-    <span class="k">with</span> <span class="n">tmp_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="s1">&#39;rb&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
-      <span class="k">with</span> <span class="n">data_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">content_hash</span><span class="p">,</span> <span class="s1">&#39;wb&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">tmp_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+      <span class="k">with</span> <span class="n">data_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">content_hash</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
         <span class="n">shutil</span><span class="o">.</span><span class="n">copyfileobj</span><span class="p">(</span><span class="n">fr</span><span class="p">,</span> <span class="n">fw</span><span class="p">)</span>
-  <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;storage://input/</span><span class="si">{</span><span class="n">content_hash</span><span class="si">}{</span><span class="p">(</span><span class="s1">&#39;#&#39;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">filename</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">filename</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="si">}</span><span class="s2">&quot;</span></div>
+  <span class="k">return</span> <span class="sa">f</span><span class="s2">"storage://input/</span><span class="si">{</span><span class="n">content_hash</span><span class="si">}{</span><span class="p">(</span><span class="s1">'#'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">filename</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">filename</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span></div>
 
+
+<div class="viewcode-block" id="organize_file_io">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.organize_file_io">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">organize_file_io</span><span class="p">(</span><span class="n">data_fs</span><span class="p">,</span> <span class="n">fr</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Like organize_file_content but for a seekable binary stream (e.g. a local temporary file)</span>
+<span class="sd">  '''</span>
+  <span class="n">fr</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+  <span class="n">content_hash</span> <span class="o">=</span> <span class="n">sha1sum_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">data_fs</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">content_hash</span><span class="p">):</span>
+    <span class="n">fr</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">data_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">content_hash</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
+      <span class="n">shutil</span><span class="o">.</span><span class="n">copyfileobj</span><span class="p">(</span><span class="n">fr</span><span class="p">,</span> <span class="n">fw</span><span class="p">)</span>
+  <span class="k">return</span> <span class="sa">f</span><span class="s2">"storage://input/</span><span class="si">{</span><span class="n">content_hash</span><span class="si">}{</span><span class="p">(</span><span class="s1">'#'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">filename</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">filename</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_example_urls</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' The examples of the appyter's (file) fields</span>
+<span class="sd">  '''</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_deep_fields</span>
+  <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">get_deep_fields</span><span class="p">():</span>
+    <span class="n">examples</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'examples'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">examples</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+      <span class="k">for</span> <span class="n">example</span> <span class="ow">in</span> <span class="n">examples</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">example</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+          <span class="k">yield</span> <span class="n">example</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_example_url</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The appyter's example which the (requested) url corresponds to, if any, as the url to fetch.</span>
+
+<span class="sd">  The path of the request is percent-decoded (e.g. an example's `%2C` arrives as `,`) so urls are</span>
+<span class="sd">   compared decoded, the example's own url is then fetched as is. Relative examples are resolved by</span>
+<span class="sd">   the browser (against the page) so for those we compare the path &amp; query of an http(s) url.</span>
+<span class="sd">  '''</span>
+  <span class="n">unquote</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">unquote</span>
+  <span class="n">url_parsed</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+  <span class="k">for</span> <span class="n">example</span> <span class="ow">in</span> <span class="n">_example_urls</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">url</span> <span class="o">==</span> <span class="n">example</span> <span class="ow">or</span> <span class="p">(</span><span class="s1">'://'</span> <span class="ow">in</span> <span class="n">example</span> <span class="ow">and</span> <span class="n">unquote</span><span class="p">(</span><span class="n">url</span><span class="p">)</span> <span class="o">==</span> <span class="n">unquote</span><span class="p">(</span><span class="n">example</span><span class="p">)):</span>
+      <span class="k">return</span> <span class="n">example</span>
+    <span class="k">if</span> <span class="s1">'://'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">example</span> <span class="ow">and</span> <span class="n">url_parsed</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">'http'</span><span class="p">,</span> <span class="s1">'https'</span><span class="p">}:</span>
+      <span class="n">example_parsed</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlsplit</span><span class="p">(</span><span class="n">example</span><span class="p">)</span>
+      <span class="n">example_path</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="s1">'/'</span> <span class="o">+</span> <span class="n">unquote</span><span class="p">(</span><span class="n">example_parsed</span><span class="o">.</span><span class="n">path</span><span class="p">))</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span>
+      <span class="k">if</span> <span class="n">unquote</span><span class="p">(</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'/'</span> <span class="o">+</span> <span class="n">example_path</span><span class="p">)</span> <span class="ow">and</span> <span class="n">unquote</span><span class="p">(</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">query</span><span class="p">)</span> <span class="o">==</span> <span class="n">unquote</span><span class="p">(</span><span class="n">example_parsed</span><span class="o">.</span><span class="n">query</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">url</span>
+  <span class="k">return</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="check">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.check">[docs]</a>
-<span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">core</span><span class="p">,</span> <span class="s1">&#39;check&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;path:path&gt;&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
+<span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">core</span><span class="p">,</span> <span class="s1">'check'</span><span class="p">,</span> <span class="s1">'&lt;path:path&gt;'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Check that an example file is available (the browser may not be able to, e.g. CORS)</span>
+
+<span class="sd">  Only the appyter's examples can be checked, otherwise anyone could use this to probe</span>
+<span class="sd">   any url (e.g. internal services or cloud metadata) or local file from the server.</span>
+<span class="sd">  '''</span>
   <span class="n">qs</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">query_string</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
-  <span class="n">url</span> <span class="o">=</span> <span class="n">path</span> <span class="o">+</span> <span class="p">((</span><span class="s1">&#39;?&#39;</span><span class="o">+</span><span class="n">qs</span><span class="p">)</span> <span class="k">if</span> <span class="n">qs</span> <span class="k">else</span> <span class="s1">&#39;&#39;</span><span class="p">)</span>
+  <span class="c1"># proxies (e.g. traefik) may merge the slashes of `check/https://...` in the path: restore them</span>
+  <span class="c1">#  (`file:/path` is a valid local path as is)</span>
+  <span class="n">path</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^(?!file:)([a-zA-Z][a-zA-Z0-9+.-]*):/(?!/)'</span><span class="p">,</span> <span class="sa">r</span><span class="s1">'\1://'</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+  <span class="n">url</span> <span class="o">=</span> <span class="n">path</span> <span class="o">+</span> <span class="p">((</span><span class="s1">'?'</span><span class="o">+</span><span class="n">qs</span><span class="p">)</span> <span class="k">if</span> <span class="n">qs</span> <span class="k">else</span> <span class="s1">''</span><span class="p">)</span>
+  <span class="n">url</span> <span class="o">=</span> <span class="n">_example_url</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+  <span class="k">if</span> <span class="n">url</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
   <span class="n">fs</span><span class="p">,</span> <span class="n">fs_path</span> <span class="o">=</span> <span class="n">url_to_fs</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
   <span class="k">if</span> <span class="n">fs</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">fs_path</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">jsonify</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">fs_path</span><span class="p">))</span>
+    <span class="n">info</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">fs_path</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">jsonify</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'name'</span><span class="p">,</span> <span class="s1">'size'</span><span class="p">,</span> <span class="s1">'type'</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">info</span><span class="p">})</span>
   <span class="k">else</span><span class="p">:</span>
     <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span></div>
+
+
+<span class="c1"># uploads a client may have in progress at once (each one is an open file)</span>
+<span class="n">MAX_CONCURRENT_UPLOADS</span> <span class="o">=</span> <span class="mi">16</span>
+
+<div class="viewcode-block" id="max_upload_size">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.max_upload_size">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">max_upload_size</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' The maximum size of a file uploaded over socket.io (APPYTER_MAX_UPLOAD_SIZE bytes, no limit by default)</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+  <span class="n">size</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'APPYTER_MAX_UPLOAD_SIZE'</span><span class="p">)</span>
+  <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">size</span><span class="p">)</span> <span class="k">if</span> <span class="n">size</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
 <span class="c1"># upload from client</span>
 <div class="viewcode-block" id="siofu_start">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.siofu_start">[docs]</a>
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">&quot;siofu_start&quot;</span><span class="p">)</span>
+<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">"siofu_start"</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">siofu_start</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
   <span class="k">try</span><span class="p">:</span>
-    <span class="n">path</span> <span class="o">=</span> <span class="n">generate_uuid</span><span class="p">()</span>
-    <span class="n">filename</span> <span class="o">=</span> <span class="n">secure_filepath</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;name&#39;</span><span class="p">))</span>
-    <span class="n">tmp_fs_ctx</span> <span class="o">=</span> <span class="n">ContextManagerAsHandle</span><span class="p">(</span><span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="s1">&#39;memory:///&#39;</span><span class="p">))</span>
-    <span class="n">tmp_fs</span> <span class="o">=</span> <span class="n">tmp_fs_ctx</span><span class="o">.</span><span class="n">open</span><span class="p">()</span>
+    <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">),</span> <span class="nb">int</span><span class="p">),</span> <span class="s1">'Invalid upload'</span>
+    <span class="n">filename</span> <span class="o">=</span> <span class="n">secure_filepath</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'name'</span><span class="p">))</span>
     <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">sess</span><span class="p">:</span>
-      <span class="n">sess</span><span class="p">[</span><span class="s1">&#39;file_</span><span class="si">%d</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;id&#39;</span><span class="p">))]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+      <span class="k">if</span> <span class="s1">'file_</span><span class="si">%d</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'id'</span><span class="p">])</span> <span class="ow">in</span> <span class="n">sess</span><span class="p">:</span>
+        <span class="n">sess</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'file_</span><span class="si">%d</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]))[</span><span class="s1">'fh'</span><span class="p">]</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+      <span class="k">assert</span> <span class="nb">len</span><span class="p">([</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">sess</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'file_'</span><span class="p">)])</span> <span class="o">&lt;</span> <span class="n">MAX_CONCURRENT_UPLOADS</span><span class="p">,</span> <span class="s1">'Too many uploads in progress'</span>
+      <span class="c1"># an anonymous temporary file on disk: it's removed as soon as it's closed</span>
+      <span class="c1">#  (or garbage collected, e.g. when the client disconnects mid-upload)</span>
+      <span class="n">sess</span><span class="p">[</span><span class="s1">'file_</span><span class="si">%d</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">))]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
         <span class="n">data</span><span class="p">,</span>
-        <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
         <span class="n">name</span><span class="o">=</span><span class="n">filename</span><span class="p">,</span>
         <span class="n">bytesLoaded</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-        <span class="n">tmp_fs_ctx</span><span class="o">=</span><span class="n">tmp_fs_ctx</span><span class="p">,</span>
-        <span class="n">tmp_fs</span><span class="o">=</span><span class="n">tmp_fs</span><span class="p">,</span>
-        <span class="n">fh</span><span class="o">=</span><span class="n">tmp_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s1">&#39;wb&#39;</span><span class="p">),</span>
+        <span class="n">fh</span><span class="o">=</span><span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryFile</span><span class="p">(),</span>
       <span class="p">)</span>
     <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span>
-      <span class="s1">&#39;siofu_ready&#39;</span><span class="p">,</span>
+      <span class="s1">'siofu_ready'</span><span class="p">,</span>
       <span class="p">{</span>
-        <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;id&#39;</span><span class="p">),</span>
-        <span class="s1">&#39;name&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s1">'id'</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">),</span>
+        <span class="s1">'name'</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
       <span class="p">},</span>
       <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">,</span>
     <span class="p">)</span>
   <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
-    <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">&#39;siofu_error&#39;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span></div>
+    <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'siofu_error'</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="siofu_progress">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.siofu_progress">[docs]</a>
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">&quot;siofu_progress&quot;</span><span class="p">)</span>
+<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">"siofu_progress"</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">siofu_progress</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">evt</span><span class="p">):</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">sess</span><span class="p">:</span>
-    <span class="n">sess</span><span class="p">[</span><span class="s1">&#39;file_</span><span class="si">%d</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">])][</span><span class="s1">&#39;fh&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">&#39;content&#39;</span><span class="p">])</span>
-  <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;progress: </span><span class="si">{</span><span class="n">evt</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-  <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s2">&quot;siofu_chunk&quot;</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span>
-    <span class="nb">id</span><span class="o">=</span><span class="n">evt</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">],</span>
+    <span class="n">fid</span> <span class="o">=</span> <span class="s1">'file_</span><span class="si">%d</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">'id'</span><span class="p">])</span>
+    <span class="n">file</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="n">fid</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">evt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'content'</span><span class="p">),</span> <span class="nb">bytes</span><span class="p">):</span> <span class="k">return</span>
+    <span class="n">file</span><span class="p">[</span><span class="s1">'bytesLoaded'</span><span class="p">]</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">'content'</span><span class="p">])</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">max_upload_size</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">file</span><span class="p">[</span><span class="s1">'bytesLoaded'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+      <span class="n">sess</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">fid</span><span class="p">)[</span><span class="s1">'fh'</span><span class="p">]</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'siofu_error'</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"The file is too large (the limit is </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> bytes)"</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
+      <span class="k">return</span>
+    <span class="n">file</span><span class="p">[</span><span class="s1">'fh'</span><span class="p">]</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">'content'</span><span class="p">])</span>
+  <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"progress: </span><span class="si">{</span><span class="n">evt</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">file</span><span class="p">[</span><span class="s1">'bytesLoaded'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+  <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s2">"siofu_chunk"</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span>
+    <span class="nb">id</span><span class="o">=</span><span class="n">evt</span><span class="p">[</span><span class="s1">'id'</span><span class="p">],</span>
   <span class="p">),</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="siofu_done">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.siofu_done">[docs]</a>
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">&quot;siofu_done&quot;</span><span class="p">)</span>
+<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">"siofu_done"</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">siofu_done</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">evt</span><span class="p">):</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">sess</span><span class="p">:</span>
-    <span class="n">fid</span> <span class="o">=</span> <span class="s1">&#39;file_</span><span class="si">%d</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">])</span>
+    <span class="n">fid</span> <span class="o">=</span> <span class="s1">'file_</span><span class="si">%d</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">evt</span><span class="p">[</span><span class="s1">'id'</span><span class="p">])</span>
     <span class="n">file</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="n">fid</span><span class="p">]</span>
-    <span class="n">file</span><span class="p">[</span><span class="s1">&#39;fh&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
     <span class="n">input_fs</span> <span class="o">=</span> <span class="n">get_input_fs</span><span class="p">()</span>
-    <span class="n">tmp_fs_ctx</span> <span class="o">=</span> <span class="n">file</span><span class="p">[</span><span class="s1">&#39;tmp_fs_ctx&#39;</span><span class="p">]</span>
-    <span class="n">file_uri</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">organize_file_content</span><span class="p">)(</span><span class="n">input_fs</span><span class="p">,</span> <span class="n">file</span><span class="p">[</span><span class="s1">&#39;tmp_fs&#39;</span><span class="p">],</span> <span class="n">file</span><span class="p">[</span><span class="s1">&#39;path&#39;</span><span class="p">],</span> <span class="n">file</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">])</span>
-    <span class="n">tmp_fs_ctx</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+      <span class="n">file_uri</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">organize_file_io</span><span class="p">)(</span><span class="n">input_fs</span><span class="p">,</span> <span class="n">file</span><span class="p">[</span><span class="s1">'fh'</span><span class="p">],</span> <span class="n">file</span><span class="p">[</span><span class="s1">'name'</span><span class="p">])</span>
+    <span class="k">finally</span><span class="p">:</span>
+      <span class="n">file</span><span class="p">[</span><span class="s1">'fh'</span><span class="p">]</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
     <span class="c1">#</span>
-    <span class="k">if</span> <span class="s1">&#39;catalog-integration&#39;</span> <span class="ow">in</span> <span class="n">sess</span><span class="p">[</span><span class="s1">&#39;config&#39;</span><span class="p">][</span><span class="s1">&#39;EXTRAS&#39;</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="s1">'catalog-integration'</span> <span class="ow">in</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'config'</span><span class="p">][</span><span class="s1">'EXTRAS'</span><span class="p">]:</span>
       <span class="c1"># if you upload a file in a request, it should get registered</span>
       <span class="k">try</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.uploads</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileInfo</span><span class="p">,</span> <span class="n">add_file</span>
@@ -149,21 +229,33 @@
             <span class="n">file</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">file_uri_parsed</span><span class="o">.</span><span class="n">with_fragment</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span>
             <span class="n">filename</span><span class="o">=</span><span class="n">file_uri_parsed</span><span class="o">.</span><span class="n">fragment</span><span class="p">,</span>
             <span class="n">metadata</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
-              <span class="n">size</span><span class="o">=</span><span class="n">file</span><span class="p">[</span><span class="s1">&#39;size&#39;</span><span class="p">],</span>
+              <span class="n">size</span><span class="o">=</span><span class="n">file</span><span class="p">[</span><span class="s1">'size'</span><span class="p">],</span>
             <span class="p">),</span>
           <span class="p">),</span>
-          <span class="n">auth</span><span class="o">=</span><span class="n">file</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;meta&#39;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;auth&#39;</span><span class="p">),</span>
-          <span class="n">config</span><span class="o">=</span><span class="n">sess</span><span class="p">[</span><span class="s1">&#39;config&#39;</span><span class="p">],</span>
+          <span class="n">auth</span><span class="o">=</span><span class="n">file</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'meta'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'auth'</span><span class="p">),</span>
+          <span class="n">config</span><span class="o">=</span><span class="n">sess</span><span class="p">[</span><span class="s1">'config'</span><span class="p">],</span>
         <span class="p">)</span>
       <span class="k">except</span><span class="p">:</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
     <span class="c1">#</span>
     <span class="k">del</span> <span class="n">sess</span><span class="p">[</span><span class="n">fid</span><span class="p">]</span>
   <span class="c1">#</span>
-  <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">&#39;siofu_complete&#39;</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span>
-    <span class="nb">id</span><span class="o">=</span><span class="n">evt</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">],</span>
+  <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'siofu_complete'</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span>
+    <span class="nb">id</span><span class="o">=</span><span class="n">evt</span><span class="p">[</span><span class="s1">'id'</span><span class="p">],</span>
     <span class="n">detail</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">full_filename</span><span class="o">=</span><span class="n">file_uri</span><span class="p">)</span>
   <span class="p">),</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="siofu_cleanup">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.upload.siofu_cleanup">[docs]</a>
+<span class="nd">@on_disconnect</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">siofu_cleanup</span><span class="p">(</span><span class="n">sid</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Close temporary files of incomplete uploads when the client goes away</span>
+<span class="sd">  '''</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">sess</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">fid</span> <span class="ow">in</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">sess</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'file_'</span><span class="p">)]:</span>
+      <span class="k">try</span><span class="p">:</span> <span class="n">sess</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">fid</span><span class="p">)[</span><span class="s1">'fh'</span><span class="p">]</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+      <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span> <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span></div>
 
 
 <span class="c1"># upload from client with POST</span>
@@ -180,22 +272,20 @@
       <span class="n">ret</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
       <span class="k">continue</span>
     <span class="n">data</span> <span class="o">=</span> <span class="n">prepare_request</span><span class="p">(</span><span class="n">req</span><span class="p">)</span>
-    <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">prepare_storage</span><span class="p">(</span><span class="n">data</span><span class="p">))</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">&#39;input&#39;</span><span class="p">)))</span> <span class="k">as</span> <span class="n">input_fs</span><span class="p">:</span>
-      <span class="n">path</span> <span class="o">=</span> <span class="n">generate_uuid</span><span class="p">()</span>
-      <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="s1">&#39;memory:///&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">tmp_fs</span><span class="p">:</span>
-        <span class="k">with</span> <span class="n">tmp_fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s1">&#39;wb&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
-          <span class="n">fh</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">fw</span><span class="p">)</span>
-        <span class="n">file_uri</span> <span class="o">=</span> <span class="n">organize_file_content</span><span class="p">(</span><span class="n">input_fs</span><span class="p">,</span> <span class="n">tmp_fs</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">prepare_storage</span><span class="p">(</span><span class="n">data</span><span class="p">))</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'input'</span><span class="p">)))</span> <span class="k">as</span> <span class="n">input_fs</span><span class="p">:</span>
+      <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryFile</span><span class="p">()</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
+        <span class="n">fh</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">tmp</span><span class="p">)</span>
+        <span class="n">file_uri</span> <span class="o">=</span> <span class="n">organize_file_io</span><span class="p">(</span><span class="n">input_fs</span><span class="p">,</span> <span class="n">tmp</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
     <span class="c1">#</span>
-    <span class="k">if</span> <span class="s1">&#39;catalog-integration&#39;</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s1">&#39;_config&#39;</span><span class="p">][</span><span class="s1">&#39;EXTRAS&#39;</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="s1">'catalog-integration'</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'EXTRAS'</span><span class="p">]:</span>
       <span class="c1"># if you upload a file in a request, it should get registered</span>
       <span class="k">try</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.uploads</span><span class="w"> </span><span class="kn">import</span> <span class="n">FileInfo</span><span class="p">,</span> <span class="n">add_file</span>
         <span class="n">file_uri_parsed</span> <span class="o">=</span> <span class="n">URI</span><span class="p">(</span><span class="n">file_uri</span><span class="p">)</span>
         <span class="n">ensure_sync</span><span class="p">(</span><span class="n">add_file</span><span class="p">(</span>
           <span class="n">FileInfo</span><span class="p">(</span><span class="n">file</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">file_uri_parsed</span><span class="o">.</span><span class="n">with_fragment</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span> <span class="n">filename</span><span class="o">=</span><span class="n">file_uri_parsed</span><span class="o">.</span><span class="n">fragment</span><span class="p">),</span>
-          <span class="n">auth</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;_auth&#39;</span><span class="p">),</span>
-          <span class="n">config</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;_config&#39;</span><span class="p">),</span>
+          <span class="n">auth</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_auth'</span><span class="p">),</span>
+          <span class="n">config</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_config'</span><span class="p">),</span>
         <span class="p">))</span>
       <span class="k">except</span><span class="p">:</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>

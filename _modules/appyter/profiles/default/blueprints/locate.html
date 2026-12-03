@@ -42,8 +42,8 @@
 <div class="viewcode-block" id="locate">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.blueprints.html#appyter.profiles.default.blueprints.locate.locate">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">locate</span><span class="p">(</span><span class="n">flask_app</span><span class="p">,</span> <span class="n">url_prefix</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-  <span class="k">if</span> <span class="s1">&#39;catalog-integration&#39;</span> <span class="ow">in</span> <span class="n">flask_app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;EXTRAS&#39;</span><span class="p">]:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Enabling locate blueprint...&quot;</span><span class="p">)</span>
+  <span class="k">if</span> <span class="s1">'catalog-integration'</span> <span class="ow">in</span> <span class="n">flask_app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">'EXTRAS'</span><span class="p">]:</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Enabling locate blueprint..."</span><span class="p">)</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">Blueprint</span><span class="p">,</span> <span class="n">abort</span><span class="p">,</span> <span class="n">jsonify</span><span class="p">,</span> <span class="n">request</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
@@ -51,16 +51,16 @@
     <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.userfs</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_userfs</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_sync</span>
 
-    <span class="n">blueprint</span> <span class="o">=</span> <span class="n">Blueprint</span><span class="p">(</span><span class="s1">&#39;locate&#39;</span><span class="p">,</span> <span class="vm">__name__</span><span class="p">)</span>
+    <span class="n">blueprint</span> <span class="o">=</span> <span class="n">Blueprint</span><span class="p">(</span><span class="s1">'locate'</span><span class="p">,</span> <span class="vm">__name__</span><span class="p">)</span>
 
-    <span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
+    <span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">():</span>
       <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
 
-    <span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="s1">&#39;ls&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
-    <span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="s1">&#39;ls&#39;</span><span class="p">,</span> <span class="s1">&#39;&lt;path:path&gt;&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">ls</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">):</span>
-      <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;user://&#39;</span><span class="p">):</span>
+    <span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="s1">'ls'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
+    <span class="nd">@route_join_with_or_without_slash</span><span class="p">(</span><span class="n">blueprint</span><span class="p">,</span> <span class="s1">'ls'</span><span class="p">,</span> <span class="s1">'&lt;path:path&gt;'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">ls</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s1">''</span><span class="p">):</span>
+      <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'user://'</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
       <span class="k">try</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">prepare_request</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
@@ -70,7 +70,7 @@
         <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">401</span><span class="p">)</span>
       <span class="k">try</span><span class="p">:</span>
         <span class="k">with</span> <span class="n">user_fs</span> <span class="k">as</span> <span class="n">user_fs</span><span class="p">:</span>
-          <span class="k">return</span> <span class="n">jsonify</span><span class="p">(</span><span class="n">user_fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s1">&#39;user://&#39;</span><span class="p">):],</span> <span class="n">detail</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+          <span class="k">return</span> <span class="n">jsonify</span><span class="p">(</span><span class="n">user_fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s1">'user://'</span><span class="p">):],</span> <span class="n">detail</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
       <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
         <span class="k">raise</span>
       <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>

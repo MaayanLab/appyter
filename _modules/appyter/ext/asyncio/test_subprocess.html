@@ -41,19 +41,35 @@
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_test_subprocess</span><span class="p">(</span><span class="n">expectation</span><span class="p">,</span> <span class="n">chunk_size</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
   <span class="n">i</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">count</span><span class="p">())</span>
-  <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span><span class="p">,</span> <span class="n">done</span> <span class="ow">in</span> <span class="n">sh</span><span class="p">(</span><span class="s1">&#39;cat&#39;</span><span class="p">,</span> <span class="vm">__file__</span><span class="p">,</span> <span class="n">chunk_size</span><span class="o">=</span><span class="n">chunk_size</span><span class="p">):</span>
+  <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span><span class="p">,</span> <span class="n">done</span> <span class="ow">in</span> <span class="n">sh</span><span class="p">(</span><span class="s1">'cat'</span><span class="p">,</span> <span class="vm">__file__</span><span class="p">,</span> <span class="n">chunk_size</span><span class="o">=</span><span class="n">chunk_size</span><span class="p">):</span>
     <span class="n">assert_eq</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">expectation</span><span class="p">[</span><span class="nb">next</span><span class="p">(</span><span class="n">i</span><span class="p">)])</span>
 
 <div class="viewcode-block" id="test_subprocess">
 <a class="viewcode-back" href="../../../../appyter.ext.asyncio.html#appyter.ext.asyncio.test_subprocess.test_subprocess">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">test_subprocess</span><span class="p">():</span>
-  <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="vm">__file__</span><span class="p">,</span> <span class="s1">&#39;rb&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+  <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="vm">__file__</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
     <span class="n">expectation</span> <span class="o">=</span> <span class="n">fr</span><span class="o">.</span><span class="n">readlines</span><span class="p">()</span>
   <span class="n">expectation</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
   <span class="c1"># ensure it works with lines bigger than chunk_size</span>
   <span class="n">asyncio</span><span class="o">.</span><span class="n">new_event_loop</span><span class="p">()</span><span class="o">.</span><span class="n">run_until_complete</span><span class="p">(</span><span class="n">_test_subprocess</span><span class="p">(</span><span class="n">expectation</span><span class="p">,</span> <span class="n">chunk_size</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>
   <span class="c1"># ensure it works with chunks bigger than the lines</span>
   <span class="n">asyncio</span><span class="o">.</span><span class="n">new_event_loop</span><span class="p">()</span><span class="o">.</span><span class="n">run_until_complete</span><span class="p">(</span><span class="n">_test_subprocess</span><span class="p">(</span><span class="n">expectation</span><span class="p">,</span> <span class="n">chunk_size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">expectation</span><span class="p">)</span><span class="o">*</span><span class="mi">2</span><span class="p">))</span></div>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_test_subprocess_orphaned_stdout</span><span class="p">():</span>
+  <span class="k">return</span> <span class="p">[</span><span class="n">msg</span> <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">sh</span><span class="p">(</span><span class="s1">'bash'</span><span class="p">,</span> <span class="s1">'-c'</span><span class="p">,</span> <span class="s1">'echo before; (sleep 30) &amp; exit 3'</span><span class="p">,</span> <span class="n">exit_grace</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)]</span>
+
+<div class="viewcode-block" id="test_subprocess_orphaned_stdout">
+<a class="viewcode-back" href="../../../../appyter.ext.asyncio.html#appyter.ext.asyncio.test_subprocess.test_subprocess_orphaned_stdout">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_subprocess_orphaned_stdout</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' A process which exits while something it left behind (e.g. if it was killed) still has</span>
+<span class="sd">  its stdout open shouldn't keep us waiting for EOF</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+  <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+  <span class="n">out</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">new_event_loop</span><span class="p">()</span><span class="o">.</span><span class="n">run_until_complete</span><span class="p">(</span><span class="n">_test_subprocess_orphaned_stdout</span><span class="p">())</span>
+  <span class="n">assert_eq</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="p">[(</span><span class="sa">b</span><span class="s1">'before</span><span class="se">\n</span><span class="s1">'</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="kc">True</span><span class="p">)])</span>
+  <span class="k">assert</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="mi">10</span></div>
 
 </pre></div>
 

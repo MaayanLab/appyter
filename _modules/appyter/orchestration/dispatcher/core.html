@@ -35,90 +35,200 @@
           <div class="body" role="main">
             
   <h1>Source code for appyter.orchestration.dispatcher.core</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrderedDict</span><span class="p">,</span> <span class="n">Counter</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<div class="viewcode-block" id="LockedOrderedDict">
-<a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.LockedOrderedDict">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">LockedOrderedDict</span><span class="p">(</span><span class="n">OrderedDict</span><span class="p">):</span>
-  <span class="n">lock</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span></div>
-
-
-<span class="n">core</span> <span class="o">=</span> <span class="n">web</span><span class="o">.</span><span class="n">Application</span><span class="p">()</span>
 <span class="n">routes</span> <span class="o">=</span> <span class="n">web</span><span class="o">.</span><span class="n">RouteTableDef</span><span class="p">()</span>
+
+<span class="c1"># executor options a job may use by default, see `_executor_allowed`</span>
+<span class="n">DEFAULT_EXECUTOR_PROTOCOLS</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'kube'</span><span class="p">,</span> <span class="s1">'docker'</span><span class="p">}</span>
+<span class="n">DEFAULT_EXECUTOR_OPTION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'fuse|resources\.(limits|requests)\.[A-Za-z0-9_.-]+'</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_executor_allowed</span><span class="p">(</span><span class="n">executor</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Whether jobs may use this executor: it decides what runs, how (e.g. docker flags, privileged</span>
+<span class="sd">  pods) &amp; where. When configured, it must match `pattern`, otherwise it must be a kube/docker</span>
+<span class="sd">  executor with at most fuse &amp; resources options.</span>
+<span class="sd">  '''</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">executor</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span> <span class="k">return</span> <span class="kc">False</span>
+  <span class="k">if</span> <span class="n">pattern</span><span class="p">:</span> <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">executor</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+  <span class="n">protocol</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="n">executor</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'::'</span><span class="p">)</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">sep</span> <span class="ow">or</span> <span class="n">protocol</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DEFAULT_EXECUTOR_PROTOCOLS</span><span class="p">:</span> <span class="k">return</span> <span class="kc">False</span>
+  <span class="n">image</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">options</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'#'</span><span class="p">)</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">image</span> <span class="ow">or</span> <span class="s1">'?'</span> <span class="ow">in</span> <span class="n">image</span> <span class="ow">or</span> <span class="s1">'::'</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span> <span class="k">return</span> <span class="kc">False</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">options</span><span class="p">:</span> <span class="k">return</span> <span class="kc">True</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">options</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'?'</span><span class="p">):</span> <span class="k">return</span> <span class="kc">False</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="n">options</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">parse_qsl</span><span class="p">(</span><span class="n">options</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">keep_blank_values</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">strict_parsing</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+  <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+    <span class="k">return</span> <span class="kc">False</span>
+  <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="n">DEFAULT_EXECUTOR_OPTION</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">options</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_job</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' An error message if the job isn't valid '''</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span> <span class="k">return</span> <span class="s1">'Invalid job'</span>
+  <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'id'</span><span class="p">,</span> <span class="s1">'executor'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">,</span> <span class="s1">'storage'</span><span class="p">,</span> <span class="s1">'cwd'</span><span class="p">,</span> <span class="s1">'ipynb'</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">job</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span> <span class="k">return</span> <span class="sa">f</span><span class="s2">"Invalid job, </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> is required"</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">_executor_allowed</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">],</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'EXECUTOR_PATTERN'</span><span class="p">)):</span> <span class="k">return</span> <span class="s1">'Executor not allowed'</span>
+  <span class="c1"># where the job reports its progress (to the appyter which submitted it)</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^https?://'</span><span class="p">,</span> <span class="n">job</span><span class="p">[</span><span class="s1">'url'</span><span class="p">]):</span> <span class="k">return</span> <span class="s1">'Invalid job url'</span>
+  <span class="k">return</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="token_auth">
+<a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.token_auth">[docs]</a>
+<span class="nd">@web</span><span class="o">.</span><span class="n">middleware</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">token_auth</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">handler</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' When the dispatcher has a token (APPYTER_DISPATCHER_TOKEN), it's required to use it '''</span>
+  <span class="n">token</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'TOKEN'</span><span class="p">)</span>
+  <span class="k">if</span> <span class="n">token</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'Authorization'</span><span class="p">,</span> <span class="s1">''</span><span class="p">),</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">token</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span>
+      <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPUnauthorized</span><span class="p">()</span>
+  <span class="k">return</span> <span class="k">await</span> <span class="n">handler</span><span class="p">(</span><span class="n">request</span><span class="p">)</span></div>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_already_executed</span><span class="p">(</span><span class="n">job</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Whether the job's notebook was already executed (or is executing), according to storage</span>
+<span class="sd">  '''</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.parse.nb</span><span class="w"> </span><span class="kn">import</span> <span class="n">nb_from_ipynb_io</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'storage'</span><span class="p">,</span> <span class="s1">'cwd'</span><span class="p">,</span> <span class="s1">'ipynb'</span><span class="p">)):</span> <span class="k">return</span> <span class="kc">False</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'storage'</span><span class="p">])</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'cwd'</span><span class="p">])))</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
+      <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'ipynb'</span><span class="p">],</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+        <span class="n">nb</span> <span class="o">=</span> <span class="n">nb_from_ipynb_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
+  <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+    <span class="k">return</span> <span class="kc">False</span>
+  <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"couldn't check whether </span><span class="si">{</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="si">}</span><span class="s2"> was already executed: </span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">False</span>
+  <span class="k">return</span> <span class="s1">'started'</span> <span class="ow">in</span> <span class="n">nb</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'metadata'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'appyter'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'nbexecute'</span><span class="p">,</span> <span class="p">{})</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">():</span>
+  <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_position</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">job_id</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The number of jobs which haven't started yet, up to &amp; including this one (in submission order)</span>
+<span class="sd">  '''</span>
+  <span class="n">position</span> <span class="o">=</span> <span class="mi">0</span>
+  <span class="k">for</span> <span class="n">task_id</span><span class="p">,</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">tasks</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="k">if</span> <span class="s1">'started_ts'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">task</span><span class="p">:</span> <span class="n">position</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">task_id</span> <span class="o">==</span> <span class="n">job_id</span><span class="p">:</span> <span class="k">return</span> <span class="n">position</span>
+  <span class="k">return</span> <span class="n">position</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_next_job</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The earliest submitted job which hasn't started &amp; whose image has a free slot</span>
+<span class="sd">  '''</span>
+  <span class="n">running</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'executor'</span><span class="p">)</span> <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">tasks</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="s1">'started_ts'</span> <span class="ow">in</span> <span class="n">task</span><span class="p">)</span>
+  <span class="k">for</span> <span class="n">task_id</span><span class="p">,</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">tasks</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="k">if</span> <span class="s1">'started_ts'</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">task</span> <span class="ow">and</span> <span class="n">running</span><span class="p">[</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'executor'</span><span class="p">)]</span> <span class="o">&lt;</span> <span class="n">jobs_per_image</span><span class="p">:</span>
+      <span class="k">return</span> <span class="n">task_id</span><span class="p">,</span> <span class="n">task</span>
+  <span class="k">return</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="on_get">
 <a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.on_get">[docs]</a>
-<span class="nd">@routes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span>
+<span class="nd">@routes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_get</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-  <span class="k">async</span> <span class="k">with</span> <span class="n">core</span><span class="p">[</span><span class="s1">&#39;tasks&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
+  <span class="n">core</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]:</span>
     <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span>
-      <span class="n">tasks</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">&#39;tasks&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
-      <span class="n">ts</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
-        <span class="n">tzinfo</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
-      <span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+      <span class="c1"># (not the job's storage &amp; url, which may contain credentials/tokens)</span>
+      <span class="n">tasks</span><span class="o">=</span><span class="p">[</span>
+        <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">task</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'id'</span><span class="p">,</span> <span class="s1">'executor'</span><span class="p">,</span> <span class="s1">'queued_ts'</span><span class="p">,</span> <span class="s1">'started_ts'</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">task</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+      <span class="p">],</span>
+      <span class="n">ts</span><span class="o">=</span><span class="n">_now</span><span class="p">(),</span>
     <span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="on_submit">
 <a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.on_submit">[docs]</a>
-<span class="nd">@routes</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span>
+<span class="nd">@routes</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_submit</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
-  <span class="n">request_data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
-  <span class="k">async</span> <span class="k">with</span> <span class="n">core</span><span class="p">[</span><span class="s1">&#39;tasks&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
-    <span class="n">core</span><span class="p">[</span><span class="s1">&#39;tasks&#39;</span><span class="p">][</span><span class="n">request_data</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">request_data</span><span class="p">,</span>
-      <span class="n">queued_ts</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
-        <span class="n">tzinfo</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
-      <span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
-    <span class="p">)</span>
-  <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">&#39;dispatch_queue&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">request_data</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">]))</span>
-  <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">&#39;dispatch_queue&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span></div>
+<span class="w">  </span><span class="sd">''' Queue a job, returns its position in the queue (0 if it was already executed).</span>
+<span class="sd">  Submissions are idempotent: a job which is already queued or running (e.g. a retried</span>
+<span class="sd">   submission whose response was lost) isn't queued again, nor is one whose notebook was</span>
+<span class="sd">   already executed according to storage (e.g. a retry which arrived after it finished).</span>
+<span class="sd">  '''</span>
+  <span class="n">core</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="n">request_data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+  <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPBadRequest</span><span class="p">(</span><span class="n">reason</span><span class="o">=</span><span class="s1">'Invalid job'</span><span class="p">)</span>
+  <span class="n">error</span> <span class="o">=</span> <span class="n">_validate_job</span><span class="p">(</span><span class="n">request_data</span><span class="p">,</span> <span class="n">core</span><span class="p">[</span><span class="s1">'config'</span><span class="p">])</span>
+  <span class="k">if</span> <span class="n">error</span><span class="p">:</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rejected job: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPBadRequest</span><span class="p">(</span><span class="n">reason</span><span class="o">=</span><span class="n">error</span><span class="p">)</span>
+  <span class="n">job_id</span> <span class="o">=</span> <span class="n">request_data</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]:</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">job_id</span> <span class="ow">in</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">known</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">])</span> <span class="o">&gt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'MAX_QUEUED'</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">1000</span><span class="p">):</span>
+      <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPServiceUnavailable</span><span class="p">(</span><span class="n">reason</span><span class="o">=</span><span class="s1">'The queue is full'</span><span class="p">)</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">known</span> <span class="ow">and</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_already_executed</span><span class="p">,</span> <span class="n">request_data</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="n">job_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">]:</span>
+      <span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">][</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">request_data</span><span class="p">,</span> <span class="n">queued_ts</span><span class="o">=</span><span class="n">_now</span><span class="p">())</span>
+      <span class="n">core</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]</span><span class="o">.</span><span class="n">notify_all</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="n">_position</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">],</span> <span class="n">job_id</span><span class="p">))</span></div>
 
 
-<span class="nd">@core</span><span class="o">.</span><span class="n">cleanup_ctx</span><span class="o">.</span><span class="n">append</span>
+<div class="viewcode-block" id="dispatcher_ctx">
+<a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.dispatcher_ctx">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatcher_ctx</span><span class="p">(</span><span class="n">app</span><span class="p">):</span>
-  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">&#39;Initializing dispatcher...&#39;</span><span class="p">)</span>
+  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Initializing dispatcher...'</span><span class="p">)</span>
   <span class="c1">#</span>
-  <span class="n">app</span><span class="p">[</span><span class="s1">&#39;dispatch_queue&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Queue</span><span class="p">()</span>
-  <span class="n">app</span><span class="p">[</span><span class="s1">&#39;tasks&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">LockedOrderedDict</span><span class="p">()</span>
-  <span class="n">timeout</span> <span class="o">=</span> <span class="n">app</span><span class="p">[</span><span class="s1">&#39;config&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;JOB_TIMEOUT&#39;</span><span class="p">)</span>
+  <span class="c1"># job id =&gt; job, in submission order, jobs which have started have a `started_ts`</span>
+  <span class="n">app</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">]</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+  <span class="n">app</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Condition</span><span class="p">()</span>
+  <span class="n">timeout</span> <span class="o">=</span> <span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'TIMEOUT'</span><span class="p">)</span>
   <span class="k">if</span> <span class="n">timeout</span><span class="p">:</span> <span class="n">timeout</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span>
   <span class="c1">#</span>
-  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">&#39;Starting background tasks...&#39;</span><span class="p">)</span>
+  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Starting background tasks...'</span><span class="p">)</span>
   <span class="n">tasks</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span>
       <span class="n">dispatcher</span><span class="p">(</span>
-        <span class="n">queued</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">&#39;dispatch_queue&#39;</span><span class="p">],</span>
-        <span class="n">tasks</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">&#39;tasks&#39;</span><span class="p">],</span>
-        <span class="n">jobs_per_image</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">&#39;config&#39;</span><span class="p">][</span><span class="s1">&#39;JOBS_PER_IMAGE&#39;</span><span class="p">],</span>
+        <span class="n">tasks</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">],</span>
+        <span class="n">tasks_changed</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">],</span>
+        <span class="n">jobs_per_image</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">][</span><span class="s1">'JOBS_PER_IMAGE'</span><span class="p">]),</span>
         <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
       <span class="p">)</span>
     <span class="p">)</span>
-    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">app</span><span class="p">[</span><span class="s1">&#39;config&#39;</span><span class="p">][</span><span class="s1">&#39;JOBS&#39;</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">][</span><span class="s1">'JOBS'</span><span class="p">]))</span>
   <span class="p">]</span>
   <span class="k">yield</span>
-  <span class="k">await</span> <span class="n">app</span><span class="p">[</span><span class="s1">&#39;dispatch_queue&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
-  <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">tasks</span><span class="p">:</span>
+  <span class="c1"># (e.g. while the server shuts down, we may be cancelled again before we're done)</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">finish_despite_cancellation</span>
+  <span class="k">await</span> <span class="n">finish_despite_cancellation</span><span class="p">(</span><span class="n">_shutdown</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">tasks</span><span class="p">))</span></div>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_shutdown</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">workers</span><span class="p">):</span>
+  <span class="c1"># queued jobs only exist in memory, they're lost either way (running ones are cancelled)</span>
+  <span class="k">for</span> <span class="n">worker</span> <span class="ow">in</span> <span class="n">workers</span><span class="p">:</span>
+    <span class="n">worker</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+  <span class="k">for</span> <span class="n">worker</span> <span class="ow">in</span> <span class="n">workers</span><span class="p">:</span>
     <span class="k">try</span><span class="p">:</span>
-      <span class="n">task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
-      <span class="k">await</span> <span class="n">task</span>
+      <span class="k">await</span> <span class="n">worker</span>
     <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
       <span class="k">pass</span>
 
-<span class="n">core</span><span class="o">.</span><span class="n">add_routes</span><span class="p">(</span><span class="n">routes</span><span class="p">)</span>
-
-<div class="viewcode-block" id="slow_put">
-<a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.slow_put">[docs]</a>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">slow_put</span><span class="p">(</span><span class="n">queue</span><span class="p">,</span> <span class="n">item</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; Queue put debouncing</span>
-<span class="sd">  &#39;&#39;&#39;</span>
-  <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">+</span> <span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">())</span>
-  <span class="k">await</span> <span class="n">queue</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">item</span><span class="p">)</span></div>
+<div class="viewcode-block" id="create_core">
+<a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.create_core">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_core</span><span class="p">(</span><span class="n">config</span><span class="p">):</span>
+  <span class="n">app</span> <span class="o">=</span> <span class="n">web</span><span class="o">.</span><span class="n">Application</span><span class="p">(</span><span class="n">middlewares</span><span class="o">=</span><span class="p">[</span><span class="n">token_auth</span><span class="p">])</span>
+  <span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span> <span class="o">=</span> <span class="n">config</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'TOKEN'</span><span class="p">):</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">'The dispatcher has no token (APPYTER_DISPATCHER_TOKEN): anyone who can reach it can submit jobs'</span><span class="p">)</span>
+  <span class="n">app</span><span class="o">.</span><span class="n">add_routes</span><span class="p">(</span><span class="n">routes</span><span class="p">)</span>
+  <span class="n">app</span><span class="o">.</span><span class="n">cleanup_ctx</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dispatcher_ctx</span><span class="p">)</span>
+  <span class="k">return</span> <span class="n">app</span></div>
 
 
 <div class="viewcode-block" id="dispatch">
@@ -126,44 +236,41 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatch</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job</span><span class="p">):</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.emitter</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_emitter</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.execspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_executor</span>
-  <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_executor</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">&#39;executor&#39;</span><span class="p">])</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_emitter</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">&#39;url&#39;</span><span class="p">])</span> <span class="k">as</span> <span class="n">emitter</span><span class="p">:</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dispatching job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_executor</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">])</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_emitter</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'url'</span><span class="p">])</span> <span class="k">as</span> <span class="n">emitter</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Dispatching job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
       <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">executor</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="o">**</span><span class="n">job</span><span class="p">):</span>
         <span class="k">await</span> <span class="n">emitter</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="dispatcher">
 <a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.dispatcher">[docs]</a>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatcher</span><span class="p">(</span><span class="n">queued</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tasks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatcher</span><span class="p">(</span><span class="n">tasks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' A worker: runs the next job which can be run, one at a time</span>
+<span class="sd">  '''</span>
   <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-    <span class="n">job_id</span> <span class="o">=</span> <span class="k">await</span> <span class="n">queued</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">tasks</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
-      <span class="n">job</span> <span class="o">=</span> <span class="n">tasks</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span>
-      <span class="n">image_jobs</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;executor&#39;</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tasks</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="s1">&#39;started_ts&#39;</span> <span class="ow">in</span> <span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;executor&#39;</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
-      <span class="k">if</span> <span class="n">image_jobs</span> <span class="o">&gt;=</span> <span class="n">jobs_per_image</span><span class="p">:</span>
-        <span class="c1"># TODO: push back onto a priority queue such that the next slot that opens uses this one</span>
-        <span class="c1">#       currently, this appyter execution would end up on the back of the queue</span>
-        <span class="n">queued</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
-        <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">slow_put</span><span class="p">(</span><span class="n">queued</span><span class="p">,</span> <span class="n">job_id</span><span class="p">))</span>
-        <span class="k">continue</span>
-      <span class="k">else</span><span class="p">:</span>
-        <span class="n">tasks</span><span class="p">[</span><span class="n">job</span><span class="p">[</span><span class="s1">&#39;id&#39;</span><span class="p">]][</span><span class="s1">&#39;started_ts&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
-          <span class="n">tzinfo</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
-        <span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
-    <span class="c1">#</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">tasks_changed</span><span class="p">:</span>
+      <span class="k">await</span> <span class="n">tasks_changed</span><span class="o">.</span><span class="n">wait_for</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_next_job</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+      <span class="n">job_id</span><span class="p">,</span> <span class="n">job</span> <span class="o">=</span> <span class="n">_next_job</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="p">)</span>
+      <span class="n">job</span><span class="p">[</span><span class="s1">'started_ts'</span><span class="p">]</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
       <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait_for</span><span class="p">(</span><span class="n">dispatch</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
       <span class="k">raise</span>
-    <span class="k">except</span><span class="p">:</span>
-      <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;dispatch error: </span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="c1">#</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">tasks</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>
-      <span class="n">queued</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
-      <span class="k">del</span> <span class="n">tasks</span><span class="p">[</span><span class="n">job_id</span><span class="p">]</span></div>
+    <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">TimeoutError</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"dispatch timeout: </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> ran for more than </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"dispatch error: </span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+      <span class="c1"># (so a worker cancelled (again) while finishing still frees the slot)</span>
+      <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">finish_despite_cancellation</span>
+      <span class="k">await</span> <span class="n">finish_despite_cancellation</span><span class="p">(</span><span class="n">_finish</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="p">,</span> <span class="n">job_id</span><span class="p">))</span></div>
 
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_finish</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="p">,</span> <span class="n">job_id</span><span class="p">):</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">tasks_changed</span><span class="p">:</span>
+    <span class="n">tasks</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">tasks_changed</span><span class="o">.</span><span class="n">notify_all</span><span class="p">()</span>
 </pre></div>
 
             <div class="clearer"></div>

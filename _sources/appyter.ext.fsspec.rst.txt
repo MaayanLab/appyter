@@ -116,6 +116,14 @@ appyter.ext.fsspec.test\_fuse module
    :undoc-members:
    :show-inheritance:
 
+appyter.ext.fsspec.test\_fuse\_wait module
+------------------------------------------
+
+.. automodule:: appyter.ext.fsspec.test_fuse_wait
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.ext.fsspec.test\_fuseless\_mount module
 -----------------------------------------------
 
@@ -144,6 +152,14 @@ appyter.ext.fsspec.test\_pathmap module
 ---------------------------------------
 
 .. automodule:: appyter.ext.fsspec.test_pathmap
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.fsspec.test\_s3fs module
+------------------------------------
+
+.. automodule:: appyter.ext.fsspec.test_s3fs
    :members:
    :undoc-members:
    :show-inheritance:

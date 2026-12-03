@@ -48,18 +48,49 @@
 </section>
 <section id="module-appyter.helpers.dockerize">
 <span id="appyter-helpers-dockerize-module"></span><h2>appyter.helpers.dockerize module<a class="headerlink" href="#module-appyter.helpers.dockerize" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.helpers.dockerize.dockerfile_context">
+<span class="sig-prename descclassname"><span class="pre">appyter.helpers.dockerize.</span></span><span class="sig-name descname"><span class="pre">dockerfile_context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/helpers/dockerize.html#dockerfile_context"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.helpers.dockerize.dockerfile_context" title="Link to this definition">¶</a></dt>
+<dd><p>What the appyter in <cite>cwd</cite> has, which determines the steps of its Dockerfile</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.helpers.dockerize.render_dockerfile">
+<span class="sig-prename descclassname"><span class="pre">appyter.helpers.dockerize.</span></span><span class="sig-name descname"><span class="pre">render_dockerfile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/helpers/dockerize.html#render_dockerfile"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.helpers.dockerize.render_dockerfile" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 </section>
 <section id="module-appyter.helpers.fetch_and_serve">
 <span id="appyter-helpers-fetch-and-serve-module"></span><h2>appyter.helpers.fetch_and_serve module<a class="headerlink" href="#module-appyter.helpers.fetch_and_serve" title="Link to this heading">¶</a></h2>
 </section>
 <section id="module-appyter.helpers.init">
 <span id="appyter-helpers-init-module"></span><h2>appyter.helpers.init module<a class="headerlink" href="#module-appyter.helpers.init" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.helpers.init.write_dockerfile">
+<span class="sig-prename descclassname"><span class="pre">appyter.helpers.init.</span></span><span class="sig-name descname"><span class="pre">write_dockerfile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outdir</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/helpers/init.html#write_dockerfile"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.helpers.init.write_dockerfile" title="Link to this definition">¶</a></dt>
+<dd><p>A Dockerfile for the new appyter (see <cite>appyter dockerize</cite>), it’s a starting point: system packages,
+R packages (setup.R) or other build steps can be added to it</p>
+</dd></dl>
+
 </section>
 <section id="module-appyter.helpers.nbclean">
 <span id="appyter-helpers-nbclean-module"></span><h2>appyter.helpers.nbclean module<a class="headerlink" href="#module-appyter.helpers.nbclean" title="Link to this heading">¶</a></h2>
 </section>
 <section id="module-appyter.helpers.serve">
 <span id="appyter-helpers-serve-module"></span><h2>appyter.helpers.serve module<a class="headerlink" href="#module-appyter.helpers.serve" title="Link to this heading">¶</a></h2>
+</section>
+<section id="module-appyter.helpers.test_dockerize">
+<span id="appyter-helpers-test-dockerize-module"></span><h2>appyter.helpers.test_dockerize module<a class="headerlink" href="#module-appyter.helpers.test_dockerize" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.helpers.test_dockerize.test_dockerize_appyter_version_last">
+<span class="sig-prename descclassname"><span class="pre">appyter.helpers.test_dockerize.</span></span><span class="sig-name descname"><span class="pre">test_dockerize_appyter_version_last</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/helpers/test_dockerize.html#test_dockerize_appyter_version_last"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.helpers.test_dockerize.test_dockerize_appyter_version_last" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.helpers.test_dockerize.test_dockerize_without_appyter_requirement">
+<span class="sig-prename descclassname"><span class="pre">appyter.helpers.test_dockerize.</span></span><span class="sig-name descname"><span class="pre">test_dockerize_without_appyter_requirement</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/helpers/test_dockerize.html#test_dockerize_without_appyter_requirement"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.helpers.test_dockerize.test_dockerize_without_appyter_requirement" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 </section>
 <section id="module-appyter.helpers">
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-appyter.helpers" title="Link to this heading">¶</a></h2>
@@ -83,11 +114,23 @@
 <li><a class="reference internal" href="#appyter.helpers.commandify.ipynb_options_from_sys_argv"><code class="docutils literal notranslate"><span class="pre">ipynb_options_from_sys_argv()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#module-appyter.helpers.dockerize">appyter.helpers.dockerize module</a></li>
+<li><a class="reference internal" href="#module-appyter.helpers.dockerize">appyter.helpers.dockerize module</a><ul>
+<li><a class="reference internal" href="#appyter.helpers.dockerize.dockerfile_context"><code class="docutils literal notranslate"><span class="pre">dockerfile_context()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.helpers.dockerize.render_dockerfile"><code class="docutils literal notranslate"><span class="pre">render_dockerfile()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-appyter.helpers.fetch_and_serve">appyter.helpers.fetch_and_serve module</a></li>
-<li><a class="reference internal" href="#module-appyter.helpers.init">appyter.helpers.init module</a></li>
+<li><a class="reference internal" href="#module-appyter.helpers.init">appyter.helpers.init module</a><ul>
+<li><a class="reference internal" href="#appyter.helpers.init.write_dockerfile"><code class="docutils literal notranslate"><span class="pre">write_dockerfile()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-appyter.helpers.nbclean">appyter.helpers.nbclean module</a></li>
 <li><a class="reference internal" href="#module-appyter.helpers.serve">appyter.helpers.serve module</a></li>
+<li><a class="reference internal" href="#module-appyter.helpers.test_dockerize">appyter.helpers.test_dockerize module</a><ul>
+<li><a class="reference internal" href="#appyter.helpers.test_dockerize.test_dockerize_appyter_version_last"><code class="docutils literal notranslate"><span class="pre">test_dockerize_appyter_version_last()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.helpers.test_dockerize.test_dockerize_without_appyter_requirement"><code class="docutils literal notranslate"><span class="pre">test_dockerize_without_appyter_requirement()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-appyter.helpers">Module contents</a></li>
 </ul>
 </li>

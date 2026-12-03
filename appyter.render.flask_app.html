@@ -158,7 +158,7 @@
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.render.flask_app.development.file_watcher">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.development.</span></span><span class="sig-name descname"><span class="pre">file_watcher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">emitter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evt</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/development.html#file_watcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.development.file_watcher" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.development.</span></span><span class="sig-name descname"><span class="pre">file_watcher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">emitter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evt</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">glob_filter</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/development.html#file_watcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.development.file_watcher" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py function">
@@ -198,6 +198,13 @@
 </section>
 <section id="module-appyter.render.flask_app.execution">
 <span id="appyter-render-flask-app-execution-module"></span><h2>appyter.render.flask_app.execution module<a class="headerlink" href="#module-appyter.render.flask_app.execution" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.execution.executor_callback_url">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.execution.</span></span><span class="sig-name descname"><span class="pre">executor_callback_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request_url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">internal_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/execution.html#executor_callback_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.execution.executor_callback_url" title="Link to this definition">¶</a></dt>
+<dd><p>Executions report back to the appyter over socket.io at the url they were submitted from,
+when configured (e.g. in kubernetes), we use the appyter’s internal url instead of the public one</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.render.flask_app.execution.submit">
 <em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.execution.</span></span><span class="sig-name descname"><span class="pre">submit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/execution.html#submit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.execution.submit" title="Link to this definition">¶</a></dt>
@@ -300,6 +307,32 @@ server was distributed.</p>
 </section>
 <section id="module-appyter.render.flask_app.socketio">
 <span id="appyter-render-flask-app-socketio-module"></span><h2>appyter.render.flask_app.socketio module<a class="headerlink" href="#module-appyter.render.flask_app.socketio" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="appyter.render.flask_app.socketio.AppyterAsyncServer">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.socketio.</span></span><span class="sig-name descname"><span class="pre">AppyterAsyncServer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/socketio.html#AppyterAsyncServer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.socketio.AppyterAsyncServer" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="appyter.ext.socketio.html#appyter.ext.socketio.server.AsyncServer" title="appyter.ext.socketio.server.AsyncServer"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncServer</span></code></a></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.render.flask_app.socketio.AppyterAsyncServer.can_forward">
+<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">can_forward</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/socketio.html#AppyterAsyncServer.can_forward"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.socketio.AppyterAsyncServer.can_forward" title="Link to this definition">¶</a></dt>
+<dd><p>Whether the client <cite>sid</cite> may forward messages to <cite>to</cite>, by default it may not</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.socketio.forward_token">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.socketio.</span></span><span class="sig-name descname"><span class="pre">forward_token</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">secret_key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">room</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/socketio.html#forward_token"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.socketio.forward_token" title="Link to this definition">¶</a></dt>
+<dd><p>A token allowing whoever holds it (i.e. the execution of an instance) to forward events
+to its room, see <cite>AppyterAsyncServer.can_forward</cite>. It’s derived from the secret key so that it
+remains valid as long as the execution runs (e.g. queued in the dispatcher) without keeping state,
+(set APPYTER_SECRET_KEY for it to remain valid across restarts)</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.socketio.on_disconnect">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.socketio.</span></span><span class="sig-name descname"><span class="pre">on_disconnect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">handler</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/socketio.html#on_disconnect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.socketio.on_disconnect" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 </section>
 <section id="module-appyter.render.flask_app.static">
 <span id="appyter-render-flask-app-static-module"></span><h2>appyter.render.flask_app.static module<a class="headerlink" href="#module-appyter.render.flask_app.static" title="Link to this heading">¶</a></h2>
@@ -325,17 +358,52 @@ server was distributed.</p>
 <dd></dd></dl>
 
 </section>
+<section id="module-appyter.render.flask_app.test_proxy_fix">
+<span id="appyter-render-flask-app-test-proxy-fix-module"></span><h2>appyter.render.flask_app.test_proxy_fix module<a class="headerlink" href="#module-appyter.render.flask_app.test_proxy_fix" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.test_proxy_fix.test_url_for_public_behind_proxy">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.test_proxy_fix.</span></span><span class="sig-name descname"><span class="pre">test_url_for_public_behind_proxy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">monkeypatch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/test_proxy_fix.html#test_url_for_public_behind_proxy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.test_proxy_fix.test_url_for_public_behind_proxy" title="Link to this definition">¶</a></dt>
+<dd><p>Behind a proxy terminating TLS, public urls keep the scheme of the original request</p>
+</dd></dl>
+
+</section>
+<section id="appyter-render-flask-app-test-upload-module">
+<h2>appyter.render.flask_app.test_upload module<a class="headerlink" href="#appyter-render-flask-app-test-upload-module" title="Link to this heading">¶</a></h2>
+</section>
 <section id="module-appyter.render.flask_app.upload">
 <span id="appyter-render-flask-app-upload-module"></span><h2>appyter.render.flask_app.upload module<a class="headerlink" href="#module-appyter.render.flask_app.upload" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.render.flask_app.upload.check">
 <span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.upload.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/upload.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.upload.check" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Check that an example file is available (the browser may not be able to, e.g. CORS)</p>
+<dl class="simple">
+<dt>Only the appyter’s examples can be checked, otherwise anyone could use this to probe</dt><dd><p>any url (e.g. internal services or cloud metadata) or local file from the server.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.upload.max_upload_size">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.upload.</span></span><span class="sig-name descname"><span class="pre">max_upload_size</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/upload.html#max_upload_size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.upload.max_upload_size" title="Link to this definition">¶</a></dt>
+<dd><p>The maximum size of a file uploaded over socket.io (APPYTER_MAX_UPLOAD_SIZE bytes, no limit by default)</p>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.render.flask_app.upload.organize_file_content">
 <span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.upload.</span></span><span class="sig-name descname"><span class="pre">organize_file_content</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_fs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmp_fs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/upload.html#organize_file_content"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.upload.organize_file_content" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.upload.organize_file_io">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.upload.</span></span><span class="sig-name descname"><span class="pre">organize_file_io</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_fs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/upload.html#organize_file_io"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.upload.organize_file_io" title="Link to this definition">¶</a></dt>
+<dd><p>Like organize_file_content but for a seekable binary stream (e.g. a local temporary file)</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.upload.siofu_cleanup">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.upload.</span></span><span class="sig-name descname"><span class="pre">siofu_cleanup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sid</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app/upload.html#siofu_cleanup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.upload.siofu_cleanup" title="Link to this definition">¶</a></dt>
+<dd><p>Close temporary files of incomplete uploads when the client goes away</p>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.render.flask_app.upload.siofu_done">
@@ -364,6 +432,13 @@ server was distributed.</p>
 <dt class="sig sig-object py" id="appyter.render.flask_app.create_app">
 <span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.</span></span><span class="sig-name descname"><span class="pre">create_app</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app.html#create_app"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.create_app" title="Link to this definition">¶</a></dt>
 <dd><p>Completely initialize the flask application</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.flask_app.proxy_fix">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.flask_app.</span></span><span class="sig-name descname"><span class="pre">proxy_fix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">flask_app</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/flask_app.html#proxy_fix"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.flask_app.proxy_fix" title="Link to this definition">¶</a></dt>
+<dd><p>Behind a proxy, use the scheme of the original request (X-Forwarded-Proto) for urls built from it
+(e.g. <cite>url_for(…, public=True)</cite>): aiohttp_wsgi derives it from the connection to the appyter</p>
 </dd></dl>
 
 </section>
@@ -420,6 +495,7 @@ server was distributed.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-appyter.render.flask_app.execution">appyter.render.flask_app.execution module</a><ul>
+<li><a class="reference internal" href="#appyter.render.flask_app.execution.executor_callback_url"><code class="docutils literal notranslate"><span class="pre">executor_callback_url()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.flask_app.execution.submit"><code class="docutils literal notranslate"><span class="pre">submit()</span></code></a></li>
 </ul>
 </li>
@@ -450,7 +526,15 @@ server was distributed.</p>
 <li><a class="reference internal" href="#appyter.render.flask_app.room_manager.room_lock"><code class="docutils literal notranslate"><span class="pre">room_lock()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#module-appyter.render.flask_app.socketio">appyter.render.flask_app.socketio module</a></li>
+<li><a class="reference internal" href="#module-appyter.render.flask_app.socketio">appyter.render.flask_app.socketio module</a><ul>
+<li><a class="reference internal" href="#appyter.render.flask_app.socketio.AppyterAsyncServer"><code class="docutils literal notranslate"><span class="pre">AppyterAsyncServer</span></code></a><ul>
+<li><a class="reference internal" href="#appyter.render.flask_app.socketio.AppyterAsyncServer.can_forward"><code class="docutils literal notranslate"><span class="pre">AppyterAsyncServer.can_forward()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#appyter.render.flask_app.socketio.forward_token"><code class="docutils literal notranslate"><span class="pre">forward_token()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.flask_app.socketio.on_disconnect"><code class="docutils literal notranslate"><span class="pre">on_disconnect()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-appyter.render.flask_app.static">appyter.render.flask_app.static module</a><ul>
 <li><a class="reference internal" href="#appyter.render.flask_app.static.data_files"><code class="docutils literal notranslate"><span class="pre">data_files()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.flask_app.static.favicon"><code class="docutils literal notranslate"><span class="pre">favicon()</span></code></a></li>
@@ -458,9 +542,17 @@ server was distributed.</p>
 <li><a class="reference internal" href="#appyter.render.flask_app.static.static"><code class="docutils literal notranslate"><span class="pre">static()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#module-appyter.render.flask_app.test_proxy_fix">appyter.render.flask_app.test_proxy_fix module</a><ul>
+<li><a class="reference internal" href="#appyter.render.flask_app.test_proxy_fix.test_url_for_public_behind_proxy"><code class="docutils literal notranslate"><span class="pre">test_url_for_public_behind_proxy()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#appyter-render-flask-app-test-upload-module">appyter.render.flask_app.test_upload module</a></li>
 <li><a class="reference internal" href="#module-appyter.render.flask_app.upload">appyter.render.flask_app.upload module</a><ul>
 <li><a class="reference internal" href="#appyter.render.flask_app.upload.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.flask_app.upload.max_upload_size"><code class="docutils literal notranslate"><span class="pre">max_upload_size()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.flask_app.upload.organize_file_content"><code class="docutils literal notranslate"><span class="pre">organize_file_content()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.flask_app.upload.organize_file_io"><code class="docutils literal notranslate"><span class="pre">organize_file_io()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.flask_app.upload.siofu_cleanup"><code class="docutils literal notranslate"><span class="pre">siofu_cleanup()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.flask_app.upload.siofu_done"><code class="docutils literal notranslate"><span class="pre">siofu_done()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.flask_app.upload.siofu_progress"><code class="docutils literal notranslate"><span class="pre">siofu_progress()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.flask_app.upload.siofu_start"><code class="docutils literal notranslate"><span class="pre">siofu_start()</span></code></a></li>
@@ -469,6 +561,7 @@ server was distributed.</p>
 </li>
 <li><a class="reference internal" href="#module-appyter.render.flask_app">Module contents</a><ul>
 <li><a class="reference internal" href="#appyter.render.flask_app.create_app"><code class="docutils literal notranslate"><span class="pre">create_app()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.flask_app.proxy_fix"><code class="docutils literal notranslate"><span class="pre">proxy_fix()</span></code></a></li>
 </ul>
 </li>
 </ul>

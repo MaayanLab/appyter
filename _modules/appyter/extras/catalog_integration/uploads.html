@@ -35,7 +35,7 @@
             
   <h1>Source code for appyter.extras.catalog_integration.uploads</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">asdict</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_url</span><span class="p">,</span> <span class="n">parent_url</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.postgrest</span><span class="w"> </span><span class="kn">import</span> <span class="n">postgrest_url</span><span class="p">,</span> <span class="n">postgrest_rpc</span>
 
 <div class="viewcode-block" id="FileInfo">
 <a class="viewcode-back" href="../../../../appyter.extras.catalog_integration.html#appyter.extras.catalog_integration.uploads.FileInfo">[docs]</a>
@@ -49,21 +49,7 @@
 <div class="viewcode-block" id="add_file">
 <a class="viewcode-back" href="../../../../appyter.extras.catalog_integration.html#appyter.extras.catalog_integration.uploads.add_file">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">add_file</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">FileInfo</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-  <span class="kn">import</span><span class="w"> </span><span class="nn">aiohttp</span>
-  <span class="k">async</span> <span class="k">with</span> <span class="n">aiohttp</span><span class="o">.</span><span class="n">ClientSession</span><span class="p">(</span>
-    <span class="n">headers</span><span class="o">=</span><span class="p">{</span>
-      <span class="s1">&#39;Authorization&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Bearer </span><span class="si">{</span><span class="n">auth</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="p">}</span> <span class="k">if</span> <span class="n">auth</span> <span class="k">else</span> <span class="p">{},</span>
-    <span class="n">raise_for_status</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-  <span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">session</span><span class="o">.</span><span class="n">post</span><span class="p">(</span>
-      <span class="n">join_url</span><span class="p">(</span>
-        <span class="n">parent_url</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;PUBLIC_URL&#39;</span><span class="p">]),</span>
-        <span class="s1">&#39;postgrest/rpc/add_file&#39;</span><span class="p">,</span>
-      <span class="p">),</span>
-      <span class="n">json</span><span class="o">=</span><span class="n">asdict</span><span class="p">(</span><span class="n">data</span><span class="p">),</span>
-    <span class="p">)</span> <span class="k">as</span> <span class="n">res</span><span class="p">:</span>
-      <span class="k">return</span> <span class="k">await</span> <span class="n">res</span><span class="o">.</span><span class="n">json</span><span class="p">()</span></div>
+  <span class="k">return</span> <span class="k">await</span> <span class="n">postgrest_rpc</span><span class="p">(</span><span class="s1">'add_file'</span><span class="p">,</span> <span class="n">asdict</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="list_files">
@@ -73,15 +59,12 @@
   <span class="kn">import</span><span class="w"> </span><span class="nn">aiohttp</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">aiohttp</span><span class="o">.</span><span class="n">ClientSession</span><span class="p">(</span>
     <span class="n">headers</span><span class="o">=</span><span class="p">{</span>
-      <span class="s1">&#39;Authorization&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Bearer </span><span class="si">{</span><span class="n">auth</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+      <span class="s1">'Authorization'</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">auth</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">},</span>
     <span class="n">raise_for_status</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
   <span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
     <span class="k">async</span> <span class="k">with</span> <span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-      <span class="n">join_url</span><span class="p">(</span>
-        <span class="n">parent_url</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;PUBLIC_URL&#39;</span><span class="p">]),</span>
-        <span class="s1">&#39;postgrest/user_file&#39;</span><span class="p">,</span>
-      <span class="p">),</span>
+      <span class="n">postgrest_url</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s1">'user_file'</span><span class="p">),</span>
     <span class="p">)</span> <span class="k">as</span> <span class="n">res</span><span class="p">:</span>
       <span class="k">return</span> <span class="k">await</span> <span class="n">res</span><span class="o">.</span><span class="n">json</span><span class="p">()</span></div>
 

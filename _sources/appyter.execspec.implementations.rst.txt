@@ -52,6 +52,14 @@ appyter.execspec.implementations.subprocess module
    :undoc-members:
    :show-inheritance:
 
+appyter.execspec.implementations.test\_kube module
+--------------------------------------------------
+
+.. automodule:: appyter.execspec.implementations.test_kube
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.execspec.implementations.wes module
 -------------------------------------------
 

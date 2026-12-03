@@ -123,25 +123,25 @@ pip3<span class="w"> </span>install<span class="w"> </span>--upgrade<span class=
 <h2>Discussion<a class="headerlink" href="#discussion" title="Link to this heading">¶</a></h2>
 <p>Consider the following notebook:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">%%</span><span class="n">appyter</span> <span class="n">markdown</span>
-<span class="c1"># {{ StringField(name=&#39;title&#39;, label=&#39;Title&#39;, default=&#39;My Title&#39;).render_value }}</span>
+<span class="c1"># {{ StringField(name='title', label='Title', default='My Title').render_value }}</span>
 
-<span class="p">{{</span> <span class="n">TextField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">&#39;description&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Description&#39;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s1">&#39;My description&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">render_value</span> <span class="p">}}</span>
+<span class="p">{{</span> <span class="n">TextField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'description'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Description'</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s1">'My description'</span><span class="p">)</span><span class="o">.</span><span class="n">render_value</span> <span class="p">}}</span>
 </pre></div>
 </div>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">%%</span><span class="n">appyter</span> <span class="n">code_eval</span>
-<span class="p">{</span><span class="o">%</span> <span class="nb">set</span> <span class="n">number_1</span> <span class="o">=</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">&#39;number_1&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;First Number&#39;</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="o">%</span><span class="p">}</span>
-<span class="p">{</span><span class="o">%</span> <span class="nb">set</span> <span class="n">number_2</span> <span class="o">=</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">&#39;number_2&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Second Number&#39;</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="o">%</span><span class="p">}</span>
+<span class="p">{</span><span class="o">%</span> <span class="nb">set</span> <span class="n">number_1</span> <span class="o">=</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'number_1'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'First Number'</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="o">%</span><span class="p">}</span>
+<span class="p">{</span><span class="o">%</span> <span class="nb">set</span> <span class="n">number_2</span> <span class="o">=</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'number_2'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Second Number'</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="o">%</span><span class="p">}</span>
 <span class="p">{</span><span class="o">%</span> <span class="nb">set</span> <span class="n">op</span> <span class="o">=</span> <span class="n">ChoiceField</span><span class="p">(</span>
-  <span class="n">name</span><span class="o">=</span><span class="s1">&#39;operator&#39;</span><span class="p">,</span>
-  <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Operator&#39;</span><span class="p">,</span>
+  <span class="n">name</span><span class="o">=</span><span class="s1">'operator'</span><span class="p">,</span>
+  <span class="n">label</span><span class="o">=</span><span class="s1">'Operator'</span><span class="p">,</span>
   <span class="n">choices</span><span class="o">=</span><span class="p">{</span>
-    <span class="s1">&#39;add&#39;</span><span class="p">:</span> <span class="s1">&#39;+&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;subtract&#39;</span><span class="p">:</span> <span class="s1">&#39;-&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;multiply&#39;</span><span class="p">:</span> <span class="s1">&#39;*&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;divide&#39;</span><span class="p">:</span> <span class="s1">&#39;/&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;power&#39;</span><span class="p">:</span> <span class="s1">&#39;**&#39;</span><span class="p">,</span>
+    <span class="s1">'add'</span><span class="p">:</span> <span class="s1">'+'</span><span class="p">,</span>
+    <span class="s1">'subtract'</span><span class="p">:</span> <span class="s1">'-'</span><span class="p">,</span>
+    <span class="s1">'multiply'</span><span class="p">:</span> <span class="s1">'*'</span><span class="p">,</span>
+    <span class="s1">'divide'</span><span class="p">:</span> <span class="s1">'/'</span><span class="p">,</span>
+    <span class="s1">'power'</span><span class="p">:</span> <span class="s1">'**'</span><span class="p">,</span>
   <span class="p">},</span>
-  <span class="n">default</span><span class="o">=</span><span class="s1">&#39;add&#39;</span><span class="p">,</span>
+  <span class="n">default</span><span class="o">=</span><span class="s1">'add'</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">%</span><span class="p">}</span>
 <span class="n">answer</span> <span class="o">=</span> <span class="p">{{</span> <span class="n">number_1</span> <span class="p">}}</span> <span class="p">{{</span> <span class="n">op</span> <span class="p">}}</span> <span class="p">{{</span> <span class="n">number_2</span> <span class="p">}}</span>
 </pre></div>
@@ -149,84 +149,84 @@ pip3<span class="w"> </span>install<span class="w"> </span>--upgrade<span class=
 <p>This can be parsed in various ways:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Parse variables alone</span>
 <span class="k">assert</span> <span class="n">parse_variables</span><span class="p">(</span><span class="n">appyter</span><span class="p">)</span> <span class="o">==</span> <span class="p">{</span>
-  <span class="s1">&#39;number_1&#39;</span><span class="p">:</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">&#39;number_1&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;First Number&#39;</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span>
-  <span class="s1">&#39;number_2&#39;</span><span class="p">:</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">&#39;number_2&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Second Number&#39;</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span>
-  <span class="s1">&#39;operator&#39;</span><span class="p">:</span> <span class="n">ChoiceField</span><span class="p">(</span>
-    <span class="n">name</span><span class="o">=</span><span class="s1">&#39;operator&#39;</span><span class="p">,</span>
-    <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Operator&#39;</span><span class="p">,</span>
+  <span class="s1">'number_1'</span><span class="p">:</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'number_1'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'First Number'</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span>
+  <span class="s1">'number_2'</span><span class="p">:</span> <span class="n">IntField</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'number_2'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Second Number'</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span>
+  <span class="s1">'operator'</span><span class="p">:</span> <span class="n">ChoiceField</span><span class="p">(</span>
+    <span class="n">name</span><span class="o">=</span><span class="s1">'operator'</span><span class="p">,</span>
+    <span class="n">label</span><span class="o">=</span><span class="s1">'Operator'</span><span class="p">,</span>
     <span class="n">choices</span><span class="o">=</span><span class="p">{</span>
-      <span class="s1">&#39;add&#39;</span><span class="p">:</span> <span class="s1">&#39;+&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;subtract&#39;</span><span class="p">:</span> <span class="s1">&#39;-&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;multiply&#39;</span><span class="p">:</span> <span class="s1">&#39;*&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;divide&#39;</span><span class="p">:</span> <span class="s1">&#39;/&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;power&#39;</span><span class="p">:</span> <span class="s1">&#39;**&#39;</span>
+      <span class="s1">'add'</span><span class="p">:</span> <span class="s1">'+'</span><span class="p">,</span>
+      <span class="s1">'subtract'</span><span class="p">:</span> <span class="s1">'-'</span><span class="p">,</span>
+      <span class="s1">'multiply'</span><span class="p">:</span> <span class="s1">'*'</span><span class="p">,</span>
+      <span class="s1">'divide'</span><span class="p">:</span> <span class="s1">'/'</span><span class="p">,</span>
+      <span class="s1">'power'</span><span class="p">:</span> <span class="s1">'**'</span>
     <span class="p">},</span>
-    <span class="n">default</span><span class="o">=</span><span class="s1">&#39;add&#39;</span>
+    <span class="n">default</span><span class="o">=</span><span class="s1">'add'</span>
   <span class="p">),</span>
 <span class="p">}</span>
 
 <span class="c1"># Render jupyter notebook with variables substituted</span>
 <span class="k">assert</span> <span class="n">render_jupyter</span><span class="p">(</span><span class="n">appyter</span><span class="p">,</span> <span class="p">{</span>
-  <span class="s1">&#39;title&#39;</span><span class="p">:</span> <span class="s1">&#39;Test&#39;</span><span class="p">,</span>
-  <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s1">&#39;&#39;</span><span class="p">,</span>
-  <span class="s1">&#39;number_1&#39;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-  <span class="s1">&#39;number_2&#39;</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-  <span class="s1">&#39;operator&#39;</span><span class="p">:</span> <span class="s1">&#39;subtract&#39;</span><span class="p">,</span>
-<span class="p">})</span> <span class="o">==</span> <span class="s1">&#39;&#39;&#39;</span>
+  <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'Test'</span><span class="p">,</span>
+  <span class="s1">'description'</span><span class="p">:</span> <span class="s1">''</span><span class="p">,</span>
+  <span class="s1">'number_1'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+  <span class="s1">'number_2'</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
+  <span class="s1">'operator'</span><span class="p">:</span> <span class="s1">'subtract'</span><span class="p">,</span>
+<span class="p">})</span> <span class="o">==</span> <span class="s1">'''</span>
 <span class="s1">---</span>
 <span class="s1"># Test</span>
 
 <span class="s1">---</span>
 <span class="s1">answer = 0 - 5</span>
 <span class="s1">---</span>
-<span class="s1">&#39;&#39;&#39;</span> <span class="c1"># in valid ipynb syntax</span>
+<span class="s1">'''</span> <span class="c1"># in valid ipynb syntax</span>
 
 <span class="c1"># Render web UI</span>
-<span class="k">assert</span> <span class="n">render_html</span><span class="p">(</span><span class="n">appyter</span><span class="p">)</span> <span class="o">==</span> <span class="s1">&#39;&#39;&#39;</span>
-<span class="s1">&lt;form id=&quot;notebook&quot;&gt;</span>
-<span class="s1">  Title: &lt;input type=&quot;string&quot; name=&quot;title&quot;&gt;&lt;/input&gt;</span>
-<span class="s1">  Description: &lt;textarea name=&quot;description&quot;&gt;&lt;/textarea&gt;</span>
-<span class="s1">  First Number: &lt;input type=&quot;number&quot; name=&quot;number_1&quot; min=0 max=10&gt;&lt;/input&gt;</span>
-<span class="s1">  Second Number: &lt;input type=&quot;number&quot; name=&quot;number_2&quot; min=0 max=10&gt;&lt;/input&gt;</span>
-<span class="s1">  Operator: &lt;select name=&quot;operator&quot;&gt;</span>
-<span class="s1">    &lt;option value=&quot;add&quot;&gt;add&lt;/option&gt;</span>
-<span class="s1">    &lt;option value=&quot;subtract&quot;&gt;subtract&lt;/option&gt;</span>
-<span class="s1">    &lt;option value=&quot;divide&quot;&gt;divide&lt;/option&gt;</span>
-<span class="s1">    &lt;option value=&quot;power&quot;&gt;power&lt;/option&gt;</span>
+<span class="k">assert</span> <span class="n">render_html</span><span class="p">(</span><span class="n">appyter</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'''</span>
+<span class="s1">&lt;form id="notebook"&gt;</span>
+<span class="s1">  Title: &lt;input type="string" name="title"&gt;&lt;/input&gt;</span>
+<span class="s1">  Description: &lt;textarea name="description"&gt;&lt;/textarea&gt;</span>
+<span class="s1">  First Number: &lt;input type="number" name="number_1" min=0 max=10&gt;&lt;/input&gt;</span>
+<span class="s1">  Second Number: &lt;input type="number" name="number_2" min=0 max=10&gt;&lt;/input&gt;</span>
+<span class="s1">  Operator: &lt;select name="operator"&gt;</span>
+<span class="s1">    &lt;option value="add"&gt;add&lt;/option&gt;</span>
+<span class="s1">    &lt;option value="subtract"&gt;subtract&lt;/option&gt;</span>
+<span class="s1">    &lt;option value="divide"&gt;divide&lt;/option&gt;</span>
+<span class="s1">    &lt;option value="power"&gt;power&lt;/option&gt;</span>
 <span class="s1">  &lt;/select&gt;</span>
-<span class="s1">  &lt;input type=&quot;submit&quot; text=&quot;Submit&quot;&gt;&lt;/input&gt;</span>
+<span class="s1">  &lt;input type="submit" text="Submit"&gt;&lt;/input&gt;</span>
 <span class="s1">&lt;/form&gt;</span>
-<span class="s1">&lt;script src=&quot;./appyter.js&quot;&gt;&lt;/script&gt;</span>
+<span class="s1">&lt;script src="./appyter.js"&gt;&lt;/script&gt;</span>
 <span class="s1">&lt;script&gt;</span>
-<span class="s1">  document.getElementById(&quot;notebook&quot;).on(&#39;submit&#39;, appyter.submit)</span>
+<span class="s1">  document.getElementById("notebook").on('submit', appyter.submit)</span>
 <span class="s1">&lt;/script&gt;</span>
-<span class="s1">&#39;&#39;&#39;</span>
+<span class="s1">'''</span>
 
 <span class="c1"># Web UI Renderer</span>
 <span class="k">assert</span> <span class="n">render_html_renderer</span><span class="p">(</span><span class="n">appyter</span><span class="p">,</span> <span class="p">{</span>
-  <span class="s1">&#39;title&#39;</span><span class="p">:</span> <span class="s1">&#39;Test&#39;</span><span class="p">,</span>
-  <span class="s1">&#39;description&#39;</span><span class="p">:</span> <span class="s1">&#39;&#39;</span><span class="p">,</span>
-  <span class="s1">&#39;number_1&#39;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-  <span class="s1">&#39;number_2&#39;</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-  <span class="s1">&#39;operator&#39;</span><span class="p">:</span> <span class="s1">&#39;subtract&#39;</span><span class="p">,</span>
-<span class="p">})</span> <span class="o">==</span> <span class="s1">&#39;&#39;&#39;</span>
-<span class="s1">&lt;div id=&quot;notebook&quot;&gt;&lt;/div&gt;</span>
-<span class="s1">&lt;script src=&quot;./appyter.js&quot;&gt;&lt;/script&gt;</span>
+  <span class="s1">'title'</span><span class="p">:</span> <span class="s1">'Test'</span><span class="p">,</span>
+  <span class="s1">'description'</span><span class="p">:</span> <span class="s1">''</span><span class="p">,</span>
+  <span class="s1">'number_1'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+  <span class="s1">'number_2'</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
+  <span class="s1">'operator'</span><span class="p">:</span> <span class="s1">'subtract'</span><span class="p">,</span>
+<span class="p">})</span> <span class="o">==</span> <span class="s1">'''</span>
+<span class="s1">&lt;div id="notebook"&gt;&lt;/div&gt;</span>
+<span class="s1">&lt;script src="./appyter.js"&gt;&lt;/script&gt;</span>
 <span class="s1">&lt;script&gt;</span>
-<span class="s1">  document.on(&#39;load&#39;, function () {</span>
+<span class="s1">  document.on('load', function () {</span>
 <span class="s1">    appyter.render(</span>
-<span class="s1">      document.getElementById(&quot;notebook&quot;),</span>
+<span class="s1">      document.getElementById("notebook"),</span>
 <span class="s1">      {</span>
-<span class="s1">        &quot;title&quot;: &quot;Test&quot;,</span>
-<span class="s1">        &quot;description&quot;: &quot;&quot;,</span>
-<span class="s1">        &quot;number_1&quot;: 0,</span>
-<span class="s1">        &quot;number_2&quot;: 5,</span>
-<span class="s1">        &quot;operator&quot;: &quot;subtract&quot;,</span>
+<span class="s1">        "title": "Test",</span>
+<span class="s1">        "description": "",</span>
+<span class="s1">        "number_1": 0,</span>
+<span class="s1">        "number_2": 5,</span>
+<span class="s1">        "operator": "subtract",</span>
 <span class="s1">      }</span>
 <span class="s1">    )</span>
 <span class="s1">  })</span>
 <span class="s1">&lt;/script&gt;</span>
-<span class="s1">&#39;&#39;&#39;</span>
+<span class="s1">'''</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">appyter</span></code> can be used to get these conversions, it can also be used to host standalone webapps using these mechanisms.</p>
@@ -237,7 +237,7 @@ pip3<span class="w"> </span>install<span class="w"> </span>--upgrade<span class=
 <h3>Testing<a class="headerlink" href="#testing" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">pytest</span></code> is used for python testing. It can be invoked as follows:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># it is also prudent to test other protocols such as s3 (production) &amp; sbfs (CAVATICA)</span>
-<span class="nb">export</span><span class="w"> </span><span class="nv">FSSPEC_URI</span><span class="o">=</span><span class="s1">&#39;memory://&#39;</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">FSSPEC_URI</span><span class="o">=</span><span class="s1">'memory://'</span>
 pytest<span class="w"> </span>--log-cli-level<span class="o">=</span>DEBUG<span class="w"> </span>appyter
 </pre></div>
 </div>

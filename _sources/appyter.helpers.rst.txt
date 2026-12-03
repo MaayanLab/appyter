@@ -52,6 +52,14 @@ appyter.helpers.serve module
    :undoc-members:
    :show-inheritance:
 
+appyter.helpers.test\_dockerize module
+--------------------------------------
+
+.. automodule:: appyter.helpers.test_dockerize
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Module contents
 ---------------
 

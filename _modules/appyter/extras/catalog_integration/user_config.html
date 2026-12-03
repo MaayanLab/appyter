@@ -34,7 +34,7 @@
           <div class="body" role="main">
             
   <h1>Source code for appyter.extras.catalog_integration.user_config</h1><div class="highlight"><pre>
-<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_url</span><span class="p">,</span> <span class="n">parent_url</span>
+<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.postgrest</span><span class="w"> </span><span class="kn">import</span> <span class="n">postgrest_url</span>
 
 <div class="viewcode-block" id="get_user_config">
 <a class="viewcode-back" href="../../../../appyter.extras.catalog_integration.html#appyter.extras.catalog_integration.user_config.get_user_config">[docs]</a>
@@ -43,15 +43,12 @@
   <span class="kn">import</span><span class="w"> </span><span class="nn">aiohttp</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">aiohttp</span><span class="o">.</span><span class="n">ClientSession</span><span class="p">(</span>
     <span class="n">headers</span><span class="o">=</span><span class="p">{</span>
-      <span class="s1">&#39;Authorization&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Bearer </span><span class="si">{</span><span class="n">auth</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+      <span class="s1">'Authorization'</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">auth</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">},</span>
     <span class="n">raise_for_status</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
   <span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">:</span>
     <span class="k">async</span> <span class="k">with</span> <span class="n">session</span><span class="o">.</span><span class="n">post</span><span class="p">(</span>
-      <span class="n">join_url</span><span class="p">(</span>
-        <span class="n">parent_url</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;PUBLIC_URL&#39;</span><span class="p">]),</span>
-        <span class="s1">&#39;postgrest/rpc/user_config&#39;</span><span class="p">,</span>
-      <span class="p">),</span>
+      <span class="n">postgrest_url</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s1">'rpc/user_config'</span><span class="p">),</span>
       <span class="n">json</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span>
     <span class="p">)</span> <span class="k">as</span> <span class="n">res</span><span class="p">:</span>
       <span class="k">return</span> <span class="k">await</span> <span class="n">res</span><span class="o">.</span><span class="n">json</span><span class="p">()</span></div>

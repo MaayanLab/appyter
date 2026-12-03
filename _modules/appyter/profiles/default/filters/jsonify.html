@@ -39,7 +39,10 @@
 <div class="viewcode-block" id="jsonify">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.filters.html#appyter.profiles.default.filters.jsonify.jsonify">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">jsonify</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
-  <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">v</span><span class="p">)</span></div>
+<span class="w">  </span><span class="sd">''' JSON which is also safe to embed in html (e.g. a `&lt;script&gt;`, which a `&lt;/script&gt;` in a value</span>
+<span class="sd">  would otherwise end), `&lt;`, `&gt;` &amp; `&amp;` only occur in strings where their escapes are equivalent</span>
+<span class="sd">  '''</span>
+  <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'&lt;'</span><span class="p">,</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">u003c'</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'&gt;'</span><span class="p">,</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">u003e'</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'&amp;'</span><span class="p">,</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">u0026'</span><span class="p">)</span></div>
 
 </pre></div>
 

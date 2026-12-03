@@ -71,6 +71,23 @@
 <dd></dd></dl>
 
 </section>
+<section id="module-appyter.extras.catalog_integration.postgrest">
+<span id="appyter-extras-catalog-integration-postgrest-module"></span><h2>appyter.extras.catalog_integration.postgrest module<a class="headerlink" href="#module-appyter.extras.catalog_integration.postgrest" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.extras.catalog_integration.postgrest.postgrest_rpc">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.extras.catalog_integration.postgrest.</span></span><span class="sig-name descname"><span class="pre">postgrest_rpc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">auth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/extras/catalog_integration/postgrest.html#postgrest_rpc"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.extras.catalog_integration.postgrest.postgrest_rpc" title="Link to this definition">¶</a></dt>
+<dd><p>Call a postgrest rpc function, returning its result (None for functions returning void,
+which recent versions of postgrest answer with 204 No Content)</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.extras.catalog_integration.postgrest.postgrest_url">
+<span class="sig-prename descclassname"><span class="pre">appyter.extras.catalog_integration.postgrest.</span></span><span class="sig-name descname"><span class="pre">postgrest_url</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/extras/catalog_integration/postgrest.html#postgrest_url"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.extras.catalog_integration.postgrest.postgrest_url" title="Link to this definition">¶</a></dt>
+<dd><p>The catalog’s postgrest api, served under the catalog at /postgrest by default.
+APPYTER_POSTGREST_URL can point elsewhere (e.g. postgrest’s internal url in kubernetes).</p>
+</dd></dl>
+
+</section>
 <section id="module-appyter.extras.catalog_integration.request">
 <span id="appyter-extras-catalog-integration-request-module"></span><h2>appyter.extras.catalog_integration.request module<a class="headerlink" href="#module-appyter.extras.catalog_integration.request" title="Link to this heading">¶</a></h2>
 <dl class="py function">
@@ -88,6 +105,9 @@
 <dd><p>Safely translate public facing storage URIs into internally operable fsspec URIs</p>
 </dd></dl>
 
+</section>
+<section id="appyter-extras-catalog-integration-test-postgrest-module">
+<h2>appyter.extras.catalog_integration.test_postgrest module<a class="headerlink" href="#appyter-extras-catalog-integration-test-postgrest-module" title="Link to this heading">¶</a></h2>
 </section>
 <section id="module-appyter.extras.catalog_integration.uploads">
 <span id="appyter-extras-catalog-integration-uploads-module"></span><h2>appyter.extras.catalog_integration.uploads module<a class="headerlink" href="#module-appyter.extras.catalog_integration.uploads" title="Link to this heading">¶</a></h2>
@@ -175,6 +195,11 @@
 <li><a class="reference internal" href="#appyter.extras.catalog_integration.notebooks.add_instance"><code class="docutils literal notranslate"><span class="pre">add_instance()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#module-appyter.extras.catalog_integration.postgrest">appyter.extras.catalog_integration.postgrest module</a><ul>
+<li><a class="reference internal" href="#appyter.extras.catalog_integration.postgrest.postgrest_rpc"><code class="docutils literal notranslate"><span class="pre">postgrest_rpc()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.extras.catalog_integration.postgrest.postgrest_url"><code class="docutils literal notranslate"><span class="pre">postgrest_url()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-appyter.extras.catalog_integration.request">appyter.extras.catalog_integration.request module</a><ul>
 <li><a class="reference internal" href="#appyter.extras.catalog_integration.request.prepare_request"><code class="docutils literal notranslate"><span class="pre">prepare_request()</span></code></a></li>
 </ul>
@@ -183,6 +208,7 @@
 <li><a class="reference internal" href="#appyter.extras.catalog_integration.storage.prepare_storage"><code class="docutils literal notranslate"><span class="pre">prepare_storage()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#appyter-extras-catalog-integration-test-postgrest-module">appyter.extras.catalog_integration.test_postgrest module</a></li>
 <li><a class="reference internal" href="#module-appyter.extras.catalog_integration.uploads">appyter.extras.catalog_integration.uploads module</a><ul>
 <li><a class="reference internal" href="#appyter.extras.catalog_integration.uploads.FileInfo"><code class="docutils literal notranslate"><span class="pre">FileInfo</span></code></a><ul>
 <li><a class="reference internal" href="#appyter.extras.catalog_integration.uploads.FileInfo.file"><code class="docutils literal notranslate"><span class="pre">FileInfo.file</span></code></a></li>

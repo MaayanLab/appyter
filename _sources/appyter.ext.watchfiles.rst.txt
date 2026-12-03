@@ -1,0 +1,29 @@
+appyter.ext.watchfiles package
+==============================
+
+Submodules
+----------
+
+appyter.ext.watchfiles.filter module
+------------------------------------
+
+.. automodule:: appyter.ext.watchfiles.filter
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.watchfiles.test\_filter module
+------------------------------------------
+
+.. automodule:: appyter.ext.watchfiles.test_filter
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Module contents
+---------------
+
+.. automodule:: appyter.ext.watchfiles
+   :members:
+   :undoc-members:
+   :show-inheritance:

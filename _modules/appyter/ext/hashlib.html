@@ -48,7 +48,7 @@
   <span class="k">return</span> <span class="n">hashsum</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
 
 
-<span class="n">sha1sum_io</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">hashsum_io</span><span class="p">,</span> <span class="s1">&#39;sha1&#39;</span><span class="p">)</span>
+<span class="n">sha1sum_io</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">hashsum_io</span><span class="p">,</span> <span class="s1">'sha1'</span><span class="p">)</span>
 
 <div class="viewcode-block" id="hashsum_str">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.hashlib.hashsum_str">[docs]</a>
@@ -59,7 +59,7 @@
   <span class="k">return</span> <span class="n">sha1</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
 
 
-<span class="n">sha1sum_str</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">hashsum_str</span><span class="p">,</span> <span class="s1">&#39;sha1&#39;</span><span class="p">)</span>
+<span class="n">sha1sum_str</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">hashsum_str</span><span class="p">,</span> <span class="s1">'sha1'</span><span class="p">)</span>
 
 <div class="viewcode-block" id="hashsum_dict">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.hashlib.hashsum_dict">[docs]</a>
@@ -68,7 +68,7 @@
   <span class="k">return</span> <span class="n">hashsum_str</span><span class="p">(</span><span class="n">algo</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span></div>
 
 
-<span class="n">sha1sum_dict</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">hashsum_dict</span><span class="p">,</span> <span class="s1">&#39;sha1&#39;</span><span class="p">)</span>
+<span class="n">sha1sum_dict</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">hashsum_dict</span><span class="p">,</span> <span class="s1">'sha1'</span><span class="p">)</span>
 </pre></div>
 
             <div class="clearer"></div>

@@ -39,7 +39,7 @@
 <div class="viewcode-block" id="BoolField">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.BoolField.BoolField">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoolField</span><span class="p">(</span><span class="n">Field</span><span class="p">):</span>
-<span class="w">  </span><span class="sa">r</span><span class="sd">&#39;&#39;&#39; Represing a true or false value with a checkbox.</span>
+<span class="w">  </span><span class="sa">r</span><span class="sd">''' Represing a true or false value with a checkbox.</span>
 
 <span class="sd">  :param name: (str) A name that will be used to refer to the object as a variable and in the HTML form.</span>
 <span class="sd">  :param label: (str) A human readable label for the field for the HTML form</span>
@@ -47,24 +47,24 @@
 <span class="sd">  :param required: (Optional[bool]) Whether or not this field is required (defaults to false)</span>
 <span class="sd">  :param default: (bool) A default value as an example and for use during prototyping</span>
 <span class="sd">  :param section: (Optional[str]) The name of a SectionField for which to nest this field under, defaults to a root SectionField</span>
-<span class="sd">  :param yes_label: (Optional[str]) The text instead of &quot;Yes&quot;</span>
-<span class="sd">  :param no_label: (Optional[str]) The text instead of &quot;No&quot;</span>
+<span class="sd">  :param yes_label: (Optional[str]) The text instead of "Yes"</span>
+<span class="sd">  :param no_label: (Optional[str]) The text instead of "No"</span>
 <span class="sd">  :param value: (INTERNAL Any) The raw value of the field (from the form for instance)</span>
 <span class="sd">  :param \**kwargs: Additional keyword arguments used by other fields</span>
-<span class="sd">  &#39;&#39;&#39;</span>
+<span class="sd">  '''</span>
   <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
   <span class="nd">@property</span>
   <span class="k">def</span><span class="w"> </span><span class="nf">raw_value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">&#39;on&#39;</span><span class="p">,</span> <span class="s1">&#39;checked&#39;</span><span class="p">,</span> <span class="s1">&#39;yes&#39;</span><span class="p">,</span> <span class="s1">&#39;true&#39;</span><span class="p">,</span> <span class="s1">&#39;True&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">}:</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'value'</span><span class="p">]</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">'on'</span><span class="p">,</span> <span class="s1">'checked'</span><span class="p">,</span> <span class="s1">'yes'</span><span class="p">,</span> <span class="s1">'true'</span><span class="p">,</span> <span class="s1">'True'</span><span class="p">,</span> <span class="kc">True</span><span class="p">}:</span>
       <span class="k">return</span> <span class="kc">True</span>
-    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">&#39;off&#39;</span><span class="p">,</span> <span class="s1">&#39;unchecked&#39;</span><span class="p">,</span> <span class="s1">&#39;no&#39;</span><span class="p">,</span> <span class="s1">&#39;false&#39;</span><span class="p">,</span> <span class="s1">&#39;False&#39;</span><span class="p">,</span> <span class="kc">False</span><span class="p">}:</span>
+    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'value'</span><span class="p">]</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">'off'</span><span class="p">,</span> <span class="s1">'unchecked'</span><span class="p">,</span> <span class="s1">'no'</span><span class="p">,</span> <span class="s1">'false'</span><span class="p">,</span> <span class="s1">'False'</span><span class="p">,</span> <span class="kc">False</span><span class="p">}:</span>
       <span class="k">return</span> <span class="kc">False</span>
-    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;required&#39;</span><span class="p">):</span>
+    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'value'</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'required'</span><span class="p">):</span>
       <span class="k">return</span> <span class="kc">None</span>
     <span class="k">else</span><span class="p">:</span>
-      <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">&#39;Invalid value for bool field&#39;</span><span class="p">)</span>
+      <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">'Invalid value for bool field'</span><span class="p">)</span>
 
   <span class="nd">@property</span>
   <span class="k">def</span><span class="w"> </span><span class="nf">choices</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -73,16 +73,16 @@
 <div class="viewcode-block" id="BoolField.to_jsonschema">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.BoolField.BoolField.to_jsonschema">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">to_jsonschema</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">to_jsonschema</span><span class="p">(),</span> <span class="nb">type</span><span class="o">=</span><span class="s1">&#39;boolean&#39;</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">to_jsonschema</span><span class="p">(),</span> <span class="nb">type</span><span class="o">=</span><span class="s1">'boolean'</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="BoolField.to_cwl">
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.BoolField.BoolField.to_cwl">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">to_cwl</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="n">schema</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">to_cwl</span><span class="p">()</span>
-    <span class="n">schema</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;boolean&#39;</span>
-    <span class="n">schema</span><span class="p">[</span><span class="s1">&#39;inputBinding&#39;</span><span class="p">][</span><span class="s1">&#39;prefix&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;--</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">=&quot;</span>
-    <span class="n">schema</span><span class="p">[</span><span class="s1">&#39;inputBinding&#39;</span><span class="p">][</span><span class="s1">&#39;valueFrom&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;${ if (self) { return &quot;true&quot;; } else { return &quot;false&quot;; } }&#39;</span>
+    <span class="n">schema</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'boolean'</span>
+    <span class="n">schema</span><span class="p">[</span><span class="s1">'inputBinding'</span><span class="p">][</span><span class="s1">'prefix'</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"--</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">="</span>
+    <span class="n">schema</span><span class="p">[</span><span class="s1">'inputBinding'</span><span class="p">][</span><span class="s1">'valueFrom'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'${ if (self) { return "true"; } else { return "false"; } }'</span>
     <span class="k">return</span> <span class="n">schema</span></div>
 
 
@@ -90,7 +90,7 @@
 <a class="viewcode-back" href="../../../../../appyter.profiles.default.fields.html#appyter.profiles.default.fields.BoolField.BoolField.to_click">[docs]</a>
   <span class="k">def</span><span class="w"> </span><span class="nf">to_click</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
     <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">to_click</span><span class="p">()</span>
-    <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span>
     <span class="k">return</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span></div>
 </div>
 

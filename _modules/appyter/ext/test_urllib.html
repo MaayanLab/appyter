@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>appyter.ext.test_urllib &#8212; Appyter 0.0.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/nature.css?v=0f882399" />
+    <script src="../../../_static/documentation_options.js?v=d45e8c67"></script>
+    <script src="../../../_static/doctools.js?v=9a2dae69"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.ext.test_urllib</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for appyter.ext.test_urllib</h1><div class="highlight"><pre>
+<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.pytest</span><span class="w"> </span><span class="kn">import</span> <span class="n">assert_eq</span>
+
+<div class="viewcode-block" id="test_uri_trailing_slash">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.test_urllib.test_uri_trailing_slash">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_uri_trailing_slash</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' servers may treat `/a/` and `/a` differently (e.g. GEO's download endpoint), so we preserve it</span>
+<span class="sd">  '''</span>
+  <span class="k">for</span> <span class="n">url</span> <span class="ow">in</span> <span class="p">[</span>
+    <span class="s1">'https://www.ncbi.nlm.nih.gov/geo/download/?acc=GSE152418&amp;format=file'</span><span class="p">,</span>
+    <span class="s1">'https://example.com/a/b/'</span><span class="p">,</span>
+    <span class="s1">'https://example.com/a/b'</span><span class="p">,</span>
+    <span class="s1">'http://example.com:5000'</span><span class="p">,</span>
+    <span class="s1">'http://example.com:5000/'</span><span class="p">,</span>
+  <span class="p">]:</span>
+    <span class="n">assert_eq</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">url</span><span class="p">)),</span> <span class="n">url</span><span class="p">)</span>
+  <span class="n">assert_eq</span><span class="p">(</span>
+    <span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="s1">'https://example.com/a/?q=1'</span><span class="p">)</span><span class="o">.</span><span class="n">with_fragment</span><span class="p">(</span><span class="s1">'file.txt'</span><span class="p">)),</span>
+    <span class="s1">'https://example.com/a/?q=1#file.txt'</span><span class="p">,</span>
+  <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="test_uri_root_without_fragment">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.test_urllib.test_uri_root_without_fragment">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_uri_root_without_fragment</span><span class="p">():</span>
+  <span class="n">assert_eq</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="s1">'http://o:5000#?a=1'</span><span class="p">)</span><span class="o">.</span><span class="n">with_fragment</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span> <span class="s1">'http://o:5000'</span><span class="p">)</span>
+  <span class="n">assert_eq</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="s1">'http://o:5000/#?a=1'</span><span class="p">)</span><span class="o">.</span><span class="n">with_fragment</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span> <span class="s1">'http://o:5000/'</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="test_executor_callback_url">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.test_urllib.test_executor_callback_url">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_executor_callback_url</span><span class="p">():</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">executor_callback_url</span>
+  <span class="n">url</span> <span class="o">=</span> <span class="s1">'https://appyters.example.com/MyAppyter/socket.io/'</span>
+  <span class="n">assert_eq</span><span class="p">(</span><span class="n">executor_callback_url</span><span class="p">(</span><span class="n">url</span><span class="p">),</span> <span class="n">url</span><span class="p">)</span>
+  <span class="n">assert_eq</span><span class="p">(</span>
+    <span class="n">executor_callback_url</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="s1">'http://appyter-myappyter.ns.svc:5000'</span><span class="p">),</span>
+    <span class="s1">'http://appyter-myappyter.ns.svc:5000/MyAppyter/socket.io/'</span><span class="p">,</span>
+  <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="test_uri_join_escapes_query_and_fragment">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.test_urllib.test_uri_join_escapes_query_and_fragment">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_uri_join_escapes_query_and_fragment</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' a joined part can't introduce a query string or fragment (e.g. fsspec options) '''</span>
+  <span class="n">base</span> <span class="o">=</span> <span class="n">URI</span><span class="p">(</span><span class="s1">'s3://bucket/root/#?anon=true'</span><span class="p">)</span>
+  <span class="k">assert</span> <span class="nb">str</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'a#?anon=false'</span><span class="p">))</span> <span class="o">==</span> <span class="s1">'s3://bucket/root/a</span><span class="si">%23%</span><span class="s1">3Fanon=false#?anon=true'</span>
+  <span class="k">assert</span> <span class="nb">str</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'x?y=1'</span><span class="p">))</span> <span class="o">==</span> <span class="s1">'s3://bucket/root/x</span><span class="si">%3F</span><span class="s1">y=1#?anon=true'</span>
+  <span class="k">assert</span> <span class="nb">str</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'..'</span><span class="p">,</span> <span class="s1">'..'</span><span class="p">,</span> <span class="s1">'etc'</span><span class="p">))</span> <span class="o">==</span> <span class="s1">'s3://bucket/root/etc#?anon=true'</span>
+  <span class="k">assert</span> <span class="nb">str</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'b.txt'</span><span class="p">))</span> <span class="o">==</span> <span class="s1">'s3://bucket/root/a/b.txt#?anon=true'</span></div>
+
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.ext.test_urllib</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2020, Ma&#39;ayanlab.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.4.7.
+    </div>
+  </body>
+</html>

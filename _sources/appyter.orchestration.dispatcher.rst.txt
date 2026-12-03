@@ -20,6 +20,14 @@ appyter.orchestration.dispatcher.socketio module
    :undoc-members:
    :show-inheritance:
 
+appyter.orchestration.dispatcher.test\_dispatcher module
+--------------------------------------------------------
+
+.. automodule:: appyter.orchestration.dispatcher.test_dispatcher
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Module contents
 ---------------
 

@@ -213,6 +213,13 @@ on that dedicated event loop.</p>
 <dd></dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.asyncio.helpers.finish_despite_cancellation">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.helpers.</span></span><span class="sig-name descname"><span class="pre">finish_despite_cancellation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">coro</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/helpers.html#finish_despite_cancellation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.helpers.finish_despite_cancellation" title="Link to this definition">¶</a></dt>
+<dd><p>Run <cite>coro</cite> to completion (up to <cite>timeout</cite> seconds) even if we’re cancelled (again) meanwhile,
+e.g. to record the outcome of something which was cancelled. The cancellation is re-raised after.</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.asyncio.helpers.isasynccontextmanager">
 <span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.helpers.</span></span><span class="sig-name descname"><span class="pre">isasynccontextmanager</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">obj</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/helpers.html#isasynccontextmanager"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.helpers.isasynccontextmanager" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -227,12 +234,13 @@ on that dedicated event loop.</p>
 <span id="appyter-ext-asyncio-subprocess-module"></span><h2>appyter.ext.asyncio.subprocess module<a class="headerlink" href="#module-appyter.ext.asyncio.subprocess" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.asyncio.subprocess.ensure_terminated">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.subprocess.</span></span><span class="sig-name descname"><span class="pre">ensure_terminated</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">proc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/subprocess.html#ensure_terminated"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.subprocess.ensure_terminated" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.subprocess.</span></span><span class="sig-name descname"><span class="pre">ensure_terminated</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">proc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Process</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/subprocess.html#ensure_terminated"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.subprocess.ensure_terminated" title="Link to this definition">¶</a></dt>
+<dd><p>Terminate the process, kill it if it’s still running after <cite>grace</cite> seconds</p>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.asyncio.subprocess.sh">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.subprocess.</span></span><span class="sig-name descname"><span class="pre">sh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">65536</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/subprocess.html#sh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.subprocess.sh" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.subprocess.</span></span><span class="sig-name descname"><span class="pre">sh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">65536</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exit_grace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/subprocess.html#sh"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.subprocess.sh" title="Link to this definition">¶</a></dt>
 <dd><p>An opinionated asyncio shell that logs stderr &amp; yields stdout, done
 Unlike standard create_subprocess_exec: LimitOverrunError should not be possible.</p>
 </dd></dl>
@@ -241,6 +249,21 @@ Unlike standard create_subprocess_exec: LimitOverrunError should not be possible
 <dt class="sig sig-object py" id="appyter.ext.asyncio.subprocess.stream_readline_to_queue">
 <em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.subprocess.</span></span><span class="sig-name descname"><span class="pre">stream_readline_to_queue</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stream</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">65536</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/subprocess.html#stream_readline_to_queue"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.subprocess.stream_readline_to_queue" title="Link to this definition">¶</a></dt>
 <dd><p>Safely yield lines without running into buffer limit</p>
+</dd></dl>
+
+</section>
+<section id="module-appyter.ext.asyncio.test_event_loop">
+<span id="appyter-ext-asyncio-test-event-loop-module"></span><h2>appyter.ext.asyncio.test_event_loop module<a class="headerlink" href="#module-appyter.ext.asyncio.test_event_loop" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.asyncio.test_event_loop.test_event_loop_runs_in_its_thread">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.test_event_loop.</span></span><span class="sig-name descname"><span class="pre">test_event_loop_runs_in_its_thread</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/test_event_loop.html#test_event_loop_runs_in_its_thread"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.test_event_loop.test_event_loop_runs_in_its_thread" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.asyncio.test_event_loop.test_event_loop_slow_thread_start">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.test_event_loop.</span></span><span class="sig-name descname"><span class="pre">test_event_loop_slow_thread_start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">monkeypatch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/test_event_loop.html#test_event_loop_slow_thread_start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.test_event_loop.test_event_loop_slow_thread_start" title="Link to this definition">¶</a></dt>
+<dd><p>The loop thread may start running the loop well after new_event_loop returns (e.g. under
+emulation), the loop must still run (previously: “This event loop is already running”)</p>
 </dd></dl>
 
 </section>
@@ -253,6 +276,13 @@ Unlike standard create_subprocess_exec: LimitOverrunError should not be possible
 <dt class="sig sig-object py" id="appyter.ext.asyncio.test_subprocess.test_subprocess">
 <span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.test_subprocess.</span></span><span class="sig-name descname"><span class="pre">test_subprocess</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/test_subprocess.html#test_subprocess"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.test_subprocess.test_subprocess" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.asyncio.test_subprocess.test_subprocess_orphaned_stdout">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.asyncio.test_subprocess.</span></span><span class="sig-name descname"><span class="pre">test_subprocess_orphaned_stdout</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/asyncio/test_subprocess.html#test_subprocess_orphaned_stdout"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.asyncio.test_subprocess.test_subprocess_orphaned_stdout" title="Link to this definition">¶</a></dt>
+<dd><p>A process which exits while something it left behind (e.g. if it was killed) still has
+its stdout open shouldn’t keep us waiting for EOF</p>
+</dd></dl>
 
 </section>
 <section id="module-appyter.ext.asyncio.try_n_times">
@@ -324,6 +354,7 @@ Unlike standard create_subprocess_exec: LimitOverrunError should not be possible
 <li><a class="reference internal" href="#appyter.ext.asyncio.helpers.ensure_sync_coro"><code class="docutils literal notranslate"><span class="pre">ensure_sync_coro()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.asyncio.helpers.ensure_sync_generator"><code class="docutils literal notranslate"><span class="pre">ensure_sync_generator()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.asyncio.helpers.ensure_sync_wrapper"><code class="docutils literal notranslate"><span class="pre">ensure_sync_wrapper()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.asyncio.helpers.finish_despite_cancellation"><code class="docutils literal notranslate"><span class="pre">finish_despite_cancellation()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.asyncio.helpers.isasynccontextmanager"><code class="docutils literal notranslate"><span class="pre">isasynccontextmanager()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.asyncio.helpers.iscontextmanager"><code class="docutils literal notranslate"><span class="pre">iscontextmanager()</span></code></a></li>
 </ul>
@@ -334,9 +365,15 @@ Unlike standard create_subprocess_exec: LimitOverrunError should not be possible
 <li><a class="reference internal" href="#appyter.ext.asyncio.subprocess.stream_readline_to_queue"><code class="docutils literal notranslate"><span class="pre">stream_readline_to_queue()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#module-appyter.ext.asyncio.test_event_loop">appyter.ext.asyncio.test_event_loop module</a><ul>
+<li><a class="reference internal" href="#appyter.ext.asyncio.test_event_loop.test_event_loop_runs_in_its_thread"><code class="docutils literal notranslate"><span class="pre">test_event_loop_runs_in_its_thread()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.asyncio.test_event_loop.test_event_loop_slow_thread_start"><code class="docutils literal notranslate"><span class="pre">test_event_loop_slow_thread_start()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#appyter-ext-asyncio-test-helpers-module">appyter.ext.asyncio.test_helpers module</a></li>
 <li><a class="reference internal" href="#module-appyter.ext.asyncio.test_subprocess">appyter.ext.asyncio.test_subprocess module</a><ul>
 <li><a class="reference internal" href="#appyter.ext.asyncio.test_subprocess.test_subprocess"><code class="docutils literal notranslate"><span class="pre">test_subprocess()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.asyncio.test_subprocess.test_subprocess_orphaned_stdout"><code class="docutils literal notranslate"><span class="pre">test_subprocess_orphaned_stdout()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-appyter.ext.asyncio.try_n_times">appyter.ext.asyncio.try_n_times module</a><ul>

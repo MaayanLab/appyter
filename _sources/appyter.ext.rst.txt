@@ -13,7 +13,7 @@ Subpackages
    appyter.ext.nbclient
    appyter.ext.pathlib
    appyter.ext.socketio
-   appyter.ext.watchgod
+   appyter.ext.watchfiles
 
 Submodules
 ----------
@@ -166,6 +166,30 @@ appyter.ext.tempfile module
 ---------------------------
 
 .. automodule:: appyter.ext.tempfile
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.test\_importlib module
+----------------------------------
+
+.. automodule:: appyter.ext.test_importlib
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.test\_urllib module
+-------------------------------
+
+.. automodule:: appyter.ext.test_urllib
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.test\_uuid module
+-----------------------------
+
+.. automodule:: appyter.ext.test_uuid
    :members:
    :undoc-members:
    :show-inheritance:

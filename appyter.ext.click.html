@@ -84,6 +84,28 @@ and trailing splitters usually lead to empty items being included.</p>
 
 </dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="appyter.ext.click.LazyDefaultGroup">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.click.</span></span><span class="sig-name descname"><span class="pre">LazyDefaultGroup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lazy_commands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/click.html#LazyDefaultGroup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.click.LazyDefaultGroup" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">DefaultGroup</span></code></p>
+<p>A DefaultGroup whose commands are registered (e.g. with <cite>&#64;group.command</cite>) by modules
+which are only imported once that command is needed.</p>
+<p>lazy_commands: { command_name: module_which_registers_it }</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.click.LazyDefaultGroup.get_command">
+<span class="sig-name descname"><span class="pre">get_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cmd_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/click.html#LazyDefaultGroup.get_command"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.click.LazyDefaultGroup.get_command" title="Link to this definition">¶</a></dt>
+<dd><p>Given a context and a command name, this returns a <code class="xref py py-class docutils literal notranslate"><span class="pre">Command</span></code>
+object if it exists or returns <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.click.LazyDefaultGroup.list_commands">
+<span class="sig-name descname"><span class="pre">list_commands</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/click.html#LazyDefaultGroup.list_commands"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.click.LazyDefaultGroup.list_commands" title="Link to this definition">¶</a></dt>
+<dd><p>Returns a list of subcommand names in the order they should appear.</p>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.ext.click.click_argument_setenv">
 <span class="sig-prename descclassname"><span class="pre">appyter.ext.click.</span></span><span class="sig-name descname"><span class="pre">click_argument_setenv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">var</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">envvar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/click.html#click_argument_setenv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.click.click_argument_setenv" title="Link to this definition">¶</a></dt>
@@ -115,6 +137,11 @@ and trailing splitters usually lead to empty items being included.</p>
 <li><a class="reference internal" href="#appyter.ext.click.Json.convert"><code class="docutils literal notranslate"><span class="pre">Json.convert()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.click.Json.name"><code class="docutils literal notranslate"><span class="pre">Json.name</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.click.Json.split_envvar_value"><code class="docutils literal notranslate"><span class="pre">Json.split_envvar_value()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#appyter.ext.click.LazyDefaultGroup"><code class="docutils literal notranslate"><span class="pre">LazyDefaultGroup</span></code></a><ul>
+<li><a class="reference internal" href="#appyter.ext.click.LazyDefaultGroup.get_command"><code class="docutils literal notranslate"><span class="pre">LazyDefaultGroup.get_command()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.click.LazyDefaultGroup.list_commands"><code class="docutils literal notranslate"><span class="pre">LazyDefaultGroup.list_commands()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#appyter.ext.click.click_argument_setenv"><code class="docutils literal notranslate"><span class="pre">click_argument_setenv()</span></code></a></li>

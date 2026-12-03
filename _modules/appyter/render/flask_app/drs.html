@@ -35,9 +35,9 @@
           <div class="body" role="main">
             
   <h1>Source code for appyter.render.flask_app.drs</h1><div class="highlight"><pre>
-<span></span><span class="sd">&#39;&#39;&#39;</span>
+<span></span><span class="sd">'''</span>
 <span class="sd">A DRS endpoint for accessing `storage://input`</span>
-<span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">'''</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
@@ -52,94 +52,94 @@
 
 <div class="viewcode-block" id="drs_service_info">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.drs.drs_service_info">[docs]</a>
-<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">&#39;/ga4gh/drs/v1/service-info&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
+<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">'/ga4gh/drs/v1/service-info'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">drs_service_info</span><span class="p">():</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">PurePath</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.re</span><span class="w"> </span><span class="kn">import</span> <span class="n">slugify</span>
-  <span class="n">name</span> <span class="o">=</span> <span class="n">slugify</span><span class="p">(</span><span class="n">PurePath</span><span class="p">(</span><span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;IPYNB&#39;</span><span class="p">])</span><span class="o">.</span><span class="n">stem</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+  <span class="n">name</span> <span class="o">=</span> <span class="n">slugify</span><span class="p">(</span><span class="n">PurePath</span><span class="p">(</span><span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">'IPYNB'</span><span class="p">])</span><span class="o">.</span><span class="n">stem</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
   <span class="k">return</span> <span class="p">{</span>
-    <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;cloud.maayanlab.appyter.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s1">&#39;name&#39;</span><span class="p">:</span> <span class="s1">&#39;Appyter&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="p">{</span>
-      <span class="s1">&#39;group&#39;</span><span class="p">:</span> <span class="s1">&#39;cloud.maayanlab.appyter&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;artifact&#39;</span><span class="p">:</span> <span class="s1">&#39;drs&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;version&#39;</span><span class="p">:</span> <span class="s1">&#39;1.0.0&#39;</span><span class="p">,</span>
+    <span class="s1">'id'</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"cloud.maayanlab.appyter.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s1">'name'</span><span class="p">:</span> <span class="s1">'Appyter'</span><span class="p">,</span>
+    <span class="s1">'type'</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s1">'group'</span><span class="p">:</span> <span class="s1">'cloud.maayanlab.appyter'</span><span class="p">,</span>
+      <span class="s1">'artifact'</span><span class="p">:</span> <span class="s1">'drs'</span><span class="p">,</span>
+      <span class="s1">'version'</span><span class="p">:</span> <span class="s1">'1.0.0'</span><span class="p">,</span>
     <span class="p">},</span>
-    <span class="s1">&#39;organization&#39;</span><span class="p">:</span> <span class="p">{</span>
-      <span class="s1">&#39;name&#39;</span><span class="p">:</span> <span class="s1">&#39;MaayanLab&#39;</span><span class="p">,</span>
-      <span class="s1">&#39;url&#39;</span><span class="p">:</span> <span class="s1">&#39;https://maayanlab.cloud&#39;</span><span class="p">,</span>
+    <span class="s1">'organization'</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s1">'name'</span><span class="p">:</span> <span class="s1">'MaayanLab'</span><span class="p">,</span>
+      <span class="s1">'url'</span><span class="p">:</span> <span class="s1">'https://maayanlab.cloud'</span><span class="p">,</span>
     <span class="p">},</span>
-    <span class="s1">&#39;version&#39;</span><span class="p">:</span> <span class="n">__version__</span><span class="p">,</span>
+    <span class="s1">'version'</span><span class="p">:</span> <span class="n">__version__</span><span class="p">,</span>
   <span class="p">}</span></div>
 
 
 <div class="viewcode-block" id="drs_objects">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.drs.drs_objects">[docs]</a>
-<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">&#39;/ga4gh/drs/v1/objects/&lt;string:file_id&gt;&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
+<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">'/ga4gh/drs/v1/objects/&lt;string:file_id&gt;'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">drs_objects</span><span class="p">(</span><span class="n">file_id</span><span class="p">):</span>
   <span class="k">try</span><span class="p">:</span>
     <span class="n">fs</span> <span class="o">=</span> <span class="n">get_input_fs</span><span class="p">()</span>
     <span class="n">file_info</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">file_id</span><span class="p">)</span>
-    <span class="k">assert</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;file&#39;</span><span class="p">,</span> <span class="s1">&#39;NotAFile&#39;</span>
+    <span class="k">assert</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'file'</span><span class="p">,</span> <span class="s1">'NotAFile'</span>
   <span class="k">except</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
   <span class="c1">#</span>
   <span class="n">res</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="n">file_id</span><span class="p">,</span>
-    <span class="s1">&#39;self_uri&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;^https?://&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;drs://&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;PUBLIC_URL&#39;</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">url_root</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">))</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-    <span class="s1">&#39;access_methods&#39;</span><span class="p">:</span> <span class="p">[</span>
+    <span class="s1">'id'</span><span class="p">:</span> <span class="n">file_id</span><span class="p">,</span>
+    <span class="s1">'self_uri'</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^https?://'</span><span class="p">,</span><span class="w"> </span><span class="s1">'drs://'</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'PUBLIC_URL'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">url_root</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">))</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="s1">'access_methods'</span><span class="p">:</span> <span class="p">[</span>
       <span class="p">{</span>
-        <span class="s1">&#39;access_id&#39;</span><span class="p">:</span> <span class="s1">&#39;primary&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;https&#39;</span><span class="p">,</span>
+        <span class="s1">'access_id'</span><span class="p">:</span> <span class="s1">'primary'</span><span class="p">,</span>
+        <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'https'</span><span class="p">,</span>
       <span class="p">},</span>
     <span class="p">],</span>
-    <span class="s1">&#39;checksums&#39;</span><span class="p">:</span> <span class="p">[</span>
+    <span class="s1">'checksums'</span><span class="p">:</span> <span class="p">[</span>
       <span class="p">{</span>
-        <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;sha-1&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;checksum&#39;</span><span class="p">:</span> <span class="n">file_id</span><span class="p">,</span>
+        <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'sha-1'</span><span class="p">,</span>
+        <span class="s1">'checksum'</span><span class="p">:</span> <span class="n">file_id</span><span class="p">,</span>
       <span class="p">}</span>
     <span class="p">],</span>
-    <span class="s1">&#39;created_time&#39;</span><span class="p">:</span> <span class="p">(</span>
-      <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;created&#39;</span><span class="p">])</span>
-      <span class="k">if</span> <span class="s1">&#39;created&#39;</span> <span class="ow">in</span> <span class="n">file_info</span> <span class="k">else</span>
+    <span class="s1">'created_time'</span><span class="p">:</span> <span class="p">(</span>
+      <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">file_info</span><span class="p">[</span><span class="s1">'created'</span><span class="p">])</span>
+      <span class="k">if</span> <span class="s1">'created'</span> <span class="ow">in</span> <span class="n">file_info</span> <span class="k">else</span>
       <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">&#39;%Y-%m-</span><span class="si">%d</span><span class="s1">T%H:%M:%SZ&#39;</span><span class="p">),</span>
-    <span class="s1">&#39;size&#39;</span><span class="p">:</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;size&#39;</span><span class="p">],</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">'%Y-%m-</span><span class="si">%d</span><span class="s1">T%H:%M:%SZ'</span><span class="p">),</span>
+    <span class="s1">'size'</span><span class="p">:</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">'size'</span><span class="p">],</span>
   <span class="p">}</span>
   <span class="k">return</span> <span class="n">res</span></div>
 
 
 <div class="viewcode-block" id="drs_objects_access">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.drs.drs_objects_access">[docs]</a>
-<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">&#39;/ga4gh/drs/v1/objects/&lt;string:file_id&gt;/access/&lt;string:access_id&gt;&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
+<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">'/ga4gh/drs/v1/objects/&lt;string:file_id&gt;/access/&lt;string:access_id&gt;'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">drs_objects_access</span><span class="p">(</span><span class="n">file_id</span><span class="p">,</span> <span class="n">access_id</span><span class="p">):</span>
-  <span class="k">if</span> <span class="n">access_id</span> <span class="o">!=</span> <span class="s1">&#39;primary&#39;</span><span class="p">:</span>
+  <span class="k">if</span> <span class="n">access_id</span> <span class="o">!=</span> <span class="s1">'primary'</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
   <span class="c1">#</span>
   <span class="k">try</span><span class="p">:</span>
     <span class="n">fs</span> <span class="o">=</span> <span class="n">get_input_fs</span><span class="p">()</span>
     <span class="n">file_info</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">file_id</span><span class="p">)</span>
-    <span class="k">assert</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;file&#39;</span><span class="p">,</span> <span class="s1">&#39;NotAFile&#39;</span>
+    <span class="k">assert</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'file'</span><span class="p">,</span> <span class="s1">'NotAFile'</span>
   <span class="k">except</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
   <span class="c1">#</span>
   <span class="k">return</span> <span class="p">{</span>
-    <span class="s1">&#39;url&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="p">(</span><span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;PUBLIC_URL&#39;</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">url_root</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">/ga4gh/drs/v1/objects/</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">/fetch&quot;</span><span class="p">,</span>
+    <span class="s1">'url'</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">current_app</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'PUBLIC_URL'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">request</span><span class="o">.</span><span class="n">url_root</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/ga4gh/drs/v1/objects/</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">/fetch"</span><span class="p">,</span>
   <span class="p">}</span></div>
 
 
 <div class="viewcode-block" id="drs_objects_fetch">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.drs.drs_objects_fetch">[docs]</a>
-<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">&#39;/ga4gh/drs/v1/objects/&lt;string:file_id&gt;/fetch&#39;</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;GET&#39;</span><span class="p">])</span>
+<span class="nd">@core</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">'/ga4gh/drs/v1/objects/&lt;string:file_id&gt;/fetch'</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">'GET'</span><span class="p">])</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">drs_objects_fetch</span><span class="p">(</span><span class="n">file_id</span><span class="p">):</span>
   <span class="k">try</span><span class="p">:</span>
     <span class="n">fs</span> <span class="o">=</span> <span class="n">get_input_fs</span><span class="p">()</span>
     <span class="n">file_info</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">file_id</span><span class="p">)</span>
-    <span class="k">assert</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;file&#39;</span><span class="p">,</span> <span class="s1">&#39;NotAFile&#39;</span>
+    <span class="k">assert</span> <span class="n">file_info</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'file'</span><span class="p">,</span> <span class="s1">'NotAFile'</span>
   <span class="k">except</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
   <span class="c1">#</span>
-  <span class="k">return</span> <span class="n">send_file</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">],</span> <span class="s1">&#39;rb&#39;</span><span class="p">),</span> <span class="n">as_attachment</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">download_name</span><span class="o">=</span><span class="n">url_filename</span><span class="p">(</span><span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]),</span> <span class="n">conditional</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+  <span class="k">return</span> <span class="n">send_file</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">file_info</span><span class="p">[</span><span class="s1">'name'</span><span class="p">],</span> <span class="s1">'rb'</span><span class="p">),</span> <span class="n">as_attachment</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">download_name</span><span class="o">=</span><span class="n">url_filename</span><span class="p">(</span><span class="n">file_info</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]),</span> <span class="n">conditional</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </pre></div>
 

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>appyter.ext.watchfiles package &#8212; Appyter 0.0.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/nature.css?v=0f882399" />
+    <script src="_static/documentation_options.js?v=d45e8c67"></script>
+    <script src="_static/doctools.js?v=9a2dae69"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.ext.watchfiles package</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="appyter-ext-watchfiles-package">
+<h1>appyter.ext.watchfiles package<a class="headerlink" href="#appyter-ext-watchfiles-package" title="Link to this heading">¶</a></h1>
+<section id="submodules">
+<h2>Submodules<a class="headerlink" href="#submodules" title="Link to this heading">¶</a></h2>
+</section>
+<section id="module-appyter.ext.watchfiles.filter">
+<span id="appyter-ext-watchfiles-filter-module"></span><h2>appyter.ext.watchfiles.filter module<a class="headerlink" href="#module-appyter.ext.watchfiles.filter" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="appyter.ext.watchfiles.filter.GlobFilter">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.ext.watchfiles.filter.</span></span><span class="sig-name descname"><span class="pre">GlobFilter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">include_file_glob</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">include_dir_glob</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_file_glob</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_dir_glob</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/watchfiles/filter.html#GlobFilter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.watchfiles.filter.GlobFilter" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>A watchfiles <cite>watch_filter</cite> which only reports changes to files matching
+<cite>include_file_glob</cite> (and not <cite>exclude_file_glob</cite>) by name, inside directories
+which all match <cite>include_dir_glob</cite> (and not <cite>exclude_dir_glob</cite>) by path.</p>
+<p>Directory globs are matched against both the path relative to <cite>root</cite> and
+the absolute path of every directory between <cite>root</cite> and the file, files
+directly in <cite>root</cite> are only subject to the file globs.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.watchfiles.filter.GlobFilter.should_watch_dir">
+<span class="sig-name descname"><span class="pre">should_watch_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rel_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/watchfiles/filter.html#GlobFilter.should_watch_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.watchfiles.filter.GlobFilter.should_watch_dir" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.watchfiles.filter.GlobFilter.should_watch_file">
+<span class="sig-name descname"><span class="pre">should_watch_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/watchfiles/filter.html#GlobFilter.should_watch_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.watchfiles.filter.GlobFilter.should_watch_file" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="module-appyter.ext.watchfiles.test_filter">
+<span id="appyter-ext-watchfiles-test-filter-module"></span><h2>appyter.ext.watchfiles.test_filter module<a class="headerlink" href="#module-appyter.ext.watchfiles.test_filter" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.ext.watchfiles.test_filter.test_glob_filter">
+<span class="sig-prename descclassname"><span class="pre">appyter.ext.watchfiles.test_filter.</span></span><span class="sig-name descname"><span class="pre">test_glob_filter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/watchfiles/test_filter.html#test_glob_filter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.watchfiles.test_filter.test_glob_filter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</section>
+<section id="module-appyter.ext.watchfiles">
+<span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-appyter.ext.watchfiles" title="Link to this heading">¶</a></h2>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+  <div>
+    <h3><a href="index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">appyter.ext.watchfiles package</a><ul>
+<li><a class="reference internal" href="#submodules">Submodules</a></li>
+<li><a class="reference internal" href="#module-appyter.ext.watchfiles.filter">appyter.ext.watchfiles.filter module</a><ul>
+<li><a class="reference internal" href="#appyter.ext.watchfiles.filter.GlobFilter"><code class="docutils literal notranslate"><span class="pre">GlobFilter</span></code></a><ul>
+<li><a class="reference internal" href="#appyter.ext.watchfiles.filter.GlobFilter.should_watch_dir"><code class="docutils literal notranslate"><span class="pre">GlobFilter.should_watch_dir()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.watchfiles.filter.GlobFilter.should_watch_file"><code class="docutils literal notranslate"><span class="pre">GlobFilter.should_watch_file()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-appyter.ext.watchfiles.test_filter">appyter.ext.watchfiles.test_filter module</a><ul>
+<li><a class="reference internal" href="#appyter.ext.watchfiles.test_filter.test_glob_filter"><code class="docutils literal notranslate"><span class="pre">test_glob_filter()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-appyter.ext.watchfiles">Module contents</a></li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="_sources/appyter.ext.watchfiles.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.ext.watchfiles package</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2020, Ma&#39;ayanlab.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.4.7.
+    </div>
+  </body>
+</html>

@@ -20,6 +20,14 @@ appyter.extras.catalog\_integration.notebooks module
    :undoc-members:
    :show-inheritance:
 
+appyter.extras.catalog\_integration.postgrest module
+----------------------------------------------------
+
+.. automodule:: appyter.extras.catalog_integration.postgrest
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.extras.catalog\_integration.request module
 --------------------------------------------------
 
@@ -32,6 +40,14 @@ appyter.extras.catalog\_integration.storage module
 --------------------------------------------------
 
 .. automodule:: appyter.extras.catalog_integration.storage
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.extras.catalog\_integration.test\_postgrest module
+----------------------------------------------------------
+
+.. automodule:: appyter.extras.catalog_integration.test_postgrest
    :members:
    :undoc-members:
    :show-inheritance:

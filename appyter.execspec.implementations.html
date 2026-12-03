@@ -67,6 +67,7 @@ cavatica?project=myuser/myproject&amp;auth_token=MYKEY&amp;cwl=example.cwl</p>
 </dl>
 <p>usage:
 dispatch::http://appyter-orchestrator:5000?params.executor=docker::maayanlab/appyter-example:latest</p>
+<p>The dispatcher’s token (if it has one) is taken from APPYTER_DISPATCHER_TOKEN</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="appyter.execspec.implementations.dispatch.DispatchExecutor.protocol">
 <span class="sig-name descname"><span class="pre">protocol</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'dispatch'</span></em><a class="headerlink" href="#appyter.execspec.implementations.dispatch.DispatchExecutor.protocol" title="Link to this definition">¶</a></dt>
@@ -100,28 +101,28 @@ docker::maayanlab/myimage:latest?flags.v=/mydatadir:/data&amp;args.data-dir=/dat
 <dd><p>Bases: <a class="reference internal" href="appyter.execspec.html#appyter.execspec.spec.AbstractExecutor" title="appyter.execspec.spec.AbstractExecutor"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractExecutor</span></code></a></p>
 <p>Run executions as kubernetes jobs
 Example uri:
-kube::maayanlab/myimage:latest?namespace=default</p>
+kube::maayanlab/myimage:latest#?namespace=appyters&amp;resources.limits.memory=8Gi</p>
+<dl class="simple">
+<dt>Options:</dt><dd><p>namespace: where to create the jobs (default: the namespace we’re running in)
+resources: the execution container’s resources (requests/limits)
+env: additional environment variables
+args: additional <cite>appyter nbexecute</cite> arguments
+labels: additional labels for the job &amp; its pod
+node_selector: the pod’s node selector
+service_account: the pod’s service account
+fuse: whether to mount storage with fuse (requires a privileged pod, default: true)
+ttl: seconds to keep finished jobs (default: 600)
+poll_interval: seconds between job status checks (default: 5)</p>
+</dd>
+<dt>The storage uri (which may contain credentials) is provided to the job through a secret</dt><dd><p>owned by the job, so it’s cleaned up along with it.</p>
+</dd>
+</dl>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="appyter.execspec.implementations.kube.KubernetesExecutor.protocol">
 <span class="sig-name descname"><span class="pre">protocol</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'kube'</span></em><a class="headerlink" href="#appyter.execspec.implementations.kube.KubernetesExecutor.protocol" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="appyter.execspec.implementations.kube.KubernetesExecutor.submit">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">submit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">job</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#appyter.execspec.implementations.kube.KubernetesExecutor.submit" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="appyter.execspec.implementations.kube.KubernetesExecutor.wait_for">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">wait_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">debug</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#appyter.execspec.implementations.kube.KubernetesExecutor.wait_for" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
 </dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="appyter.execspec.implementations.kube.endless_watch">
-<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.kube.</span></span><span class="sig-name descname"><span class="pre">endless_watch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/kube.html#endless_watch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.kube.endless_watch" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
 
 </section>
 <section id="module-appyter.execspec.implementations.local">
@@ -156,6 +157,9 @@ kube::maayanlab/myimage:latest?namespace=default</p>
 
 </dd></dl>
 
+</section>
+<section id="appyter-execspec-implementations-test-kube-module">
+<h2>appyter.execspec.implementations.test_kube module<a class="headerlink" href="#appyter-execspec-implementations-test-kube-module" title="Link to this heading">¶</a></h2>
 </section>
 <section id="module-appyter.execspec.implementations.wes">
 <span id="appyter-execspec-implementations-wes-module"></span><h2>appyter.execspec.implementations.wes module<a class="headerlink" href="#module-appyter.execspec.implementations.wes" title="Link to this heading">¶</a></h2>
@@ -213,11 +217,8 @@ kube::maayanlab/myimage:latest?namespace=default</p>
 <li><a class="reference internal" href="#module-appyter.execspec.implementations.kube">appyter.execspec.implementations.kube module</a><ul>
 <li><a class="reference internal" href="#appyter.execspec.implementations.kube.KubernetesExecutor"><code class="docutils literal notranslate"><span class="pre">KubernetesExecutor</span></code></a><ul>
 <li><a class="reference internal" href="#appyter.execspec.implementations.kube.KubernetesExecutor.protocol"><code class="docutils literal notranslate"><span class="pre">KubernetesExecutor.protocol</span></code></a></li>
-<li><a class="reference internal" href="#appyter.execspec.implementations.kube.KubernetesExecutor.submit"><code class="docutils literal notranslate"><span class="pre">KubernetesExecutor.submit()</span></code></a></li>
-<li><a class="reference internal" href="#appyter.execspec.implementations.kube.KubernetesExecutor.wait_for"><code class="docutils literal notranslate"><span class="pre">KubernetesExecutor.wait_for()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#appyter.execspec.implementations.kube.endless_watch"><code class="docutils literal notranslate"><span class="pre">endless_watch()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-appyter.execspec.implementations.local">appyter.execspec.implementations.local module</a><ul>
@@ -234,6 +235,7 @@ kube::maayanlab/myimage:latest?namespace=default</p>
 </li>
 </ul>
 </li>
+<li><a class="reference internal" href="#appyter-execspec-implementations-test-kube-module">appyter.execspec.implementations.test_kube module</a></li>
 <li><a class="reference internal" href="#module-appyter.execspec.implementations.wes">appyter.execspec.implementations.wes module</a><ul>
 <li><a class="reference internal" href="#appyter.execspec.implementations.wes.WESExecutor"><code class="docutils literal notranslate"><span class="pre">WESExecutor</span></code></a><ul>
 <li><a class="reference internal" href="#appyter.execspec.implementations.wes.WESExecutor.protocol"><code class="docutils literal notranslate"><span class="pre">WESExecutor.protocol</span></code></a></li>

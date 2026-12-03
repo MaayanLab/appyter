@@ -40,16 +40,10 @@
 </section>
 <section id="module-appyter.orchestration.dispatcher.core">
 <span id="appyter-orchestration-dispatcher-core-module"></span><h2>appyter.orchestration.dispatcher.core module<a class="headerlink" href="#module-appyter.orchestration.dispatcher.core" title="Link to this heading">¶</a></h2>
-<dl class="py class">
-<dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.LockedOrderedDict">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">LockedOrderedDict</span></span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#LockedOrderedDict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.LockedOrderedDict" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">OrderedDict</span></code></p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.LockedOrderedDict.lock">
-<span class="sig-name descname"><span class="pre">lock</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">&lt;asyncio.locks.Lock</span> <span class="pre">object</span> <span class="pre">at</span> <span class="pre">0x7fa133aa9160</span> <span class="pre">[unlocked]&gt;</span></em><a class="headerlink" href="#appyter.orchestration.dispatcher.core.LockedOrderedDict.lock" title="Link to this definition">¶</a></dt>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.create_core">
+<span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">create_core</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#create_core"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.create_core" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
-
-</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.dispatch">
@@ -58,7 +52,13 @@
 
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.dispatcher">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">dispatcher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">queued</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tasks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jobs_per_image</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#dispatcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.dispatcher" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">dispatcher</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tasks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tasks_changed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jobs_per_image</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#dispatcher"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.dispatcher" title="Link to this definition">¶</a></dt>
+<dd><p>A worker: runs the next job which can be run, one at a time</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.dispatcher_ctx">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">dispatcher_ctx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">app</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#dispatcher_ctx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.dispatcher_ctx" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py function">
@@ -69,17 +69,26 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.on_submit">
 <em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">on_submit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#on_submit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.on_submit" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Queue a job, returns its position in the queue (0 if it was already executed).
+Submissions are idempotent: a job which is already queued or running (e.g. a retried</p>
+<blockquote>
+<div><p>submission whose response was lost) isn’t queued again, nor is one whose notebook was
+already executed according to storage (e.g. a retry which arrived after it finished).</p>
+</div></blockquote>
+</dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.slow_put">
-<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">slow_put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">queue</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">item</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#slow_put"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.slow_put" title="Link to this definition">¶</a></dt>
-<dd><p>Queue put debouncing</p>
+<dt class="sig sig-object py" id="appyter.orchestration.dispatcher.core.token_auth">
+<em class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">appyter.orchestration.dispatcher.core.</span></span><span class="sig-name descname"><span class="pre">token_auth</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">request</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">handler</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/orchestration/dispatcher/core.html#token_auth"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.orchestration.dispatcher.core.token_auth" title="Link to this definition">¶</a></dt>
+<dd><p>When the dispatcher has a token (APPYTER_DISPATCHER_TOKEN), it’s required to use it</p>
 </dd></dl>
 
 </section>
 <section id="module-appyter.orchestration.dispatcher.socketio">
 <span id="appyter-orchestration-dispatcher-socketio-module"></span><h2>appyter.orchestration.dispatcher.socketio module<a class="headerlink" href="#module-appyter.orchestration.dispatcher.socketio" title="Link to this heading">¶</a></h2>
+</section>
+<section id="appyter-orchestration-dispatcher-test-dispatcher-module">
+<h2>appyter.orchestration.dispatcher.test_dispatcher module<a class="headerlink" href="#appyter-orchestration-dispatcher-test-dispatcher-module" title="Link to this heading">¶</a></h2>
 </section>
 <section id="module-appyter.orchestration.dispatcher">
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-appyter.orchestration.dispatcher" title="Link to this heading">¶</a></h2>
@@ -104,18 +113,17 @@
 <li><a class="reference internal" href="#">appyter.orchestration.dispatcher package</a><ul>
 <li><a class="reference internal" href="#submodules">Submodules</a></li>
 <li><a class="reference internal" href="#module-appyter.orchestration.dispatcher.core">appyter.orchestration.dispatcher.core module</a><ul>
-<li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.LockedOrderedDict"><code class="docutils literal notranslate"><span class="pre">LockedOrderedDict</span></code></a><ul>
-<li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.LockedOrderedDict.lock"><code class="docutils literal notranslate"><span class="pre">LockedOrderedDict.lock</span></code></a></li>
-</ul>
-</li>
+<li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.create_core"><code class="docutils literal notranslate"><span class="pre">create_core()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.dispatch"><code class="docutils literal notranslate"><span class="pre">dispatch()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.dispatcher"><code class="docutils literal notranslate"><span class="pre">dispatcher()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.dispatcher_ctx"><code class="docutils literal notranslate"><span class="pre">dispatcher_ctx()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.on_get"><code class="docutils literal notranslate"><span class="pre">on_get()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.on_submit"><code class="docutils literal notranslate"><span class="pre">on_submit()</span></code></a></li>
-<li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.slow_put"><code class="docutils literal notranslate"><span class="pre">slow_put()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.orchestration.dispatcher.core.token_auth"><code class="docutils literal notranslate"><span class="pre">token_auth()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-appyter.orchestration.dispatcher.socketio">appyter.orchestration.dispatcher.socketio module</a></li>
+<li><a class="reference internal" href="#appyter-orchestration-dispatcher-test-dispatcher-module">appyter.orchestration.dispatcher.test_dispatcher module</a></li>
 <li><a class="reference internal" href="#module-appyter.orchestration.dispatcher">Module contents</a><ul>
 <li><a class="reference internal" href="#appyter.orchestration.dispatcher.create_app"><code class="docutils literal notranslate"><span class="pre">create_app()</span></code></a></li>
 </ul>

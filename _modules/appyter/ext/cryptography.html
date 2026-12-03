@@ -44,10 +44,10 @@
   <span class="n">cn</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
   <span class="n">protocol</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39;</span>
+<span class="w">  </span><span class="sd">'''</span>
 <span class="sd">  From https://github.com/pallets/werkzeug/blob/main/src/werkzeug/serving.py</span>
 <span class="sd">  Produces an adhoc SSL cert and returns an SSL context for https in development.</span>
-<span class="sd">  &#39;&#39;&#39;</span>
+<span class="sd">  '''</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">ssl</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
@@ -63,9 +63,9 @@
   <span class="n">pkey</span> <span class="o">=</span> <span class="n">rsa</span><span class="o">.</span><span class="n">generate_private_key</span><span class="p">(</span>
     <span class="n">public_exponent</span><span class="o">=</span><span class="mi">65537</span><span class="p">,</span> <span class="n">key_size</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">backend</span>
   <span class="p">)</span>
-  <span class="k">if</span> <span class="n">cn</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="n">cn</span> <span class="o">=</span> <span class="s1">&#39;*&#39;</span>
+  <span class="k">if</span> <span class="n">cn</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="n">cn</span> <span class="o">=</span> <span class="s1">'*'</span>
   <span class="n">subject</span> <span class="o">=</span> <span class="n">x509</span><span class="o">.</span><span class="n">Name</span><span class="p">([</span>
-    <span class="n">x509</span><span class="o">.</span><span class="n">NameAttribute</span><span class="p">(</span><span class="n">NameOID</span><span class="o">.</span><span class="n">ORGANIZATION_NAME</span><span class="p">,</span> <span class="s2">&quot;Dummy Certificate&quot;</span><span class="p">),</span>
+    <span class="n">x509</span><span class="o">.</span><span class="n">NameAttribute</span><span class="p">(</span><span class="n">NameOID</span><span class="o">.</span><span class="n">ORGANIZATION_NAME</span><span class="p">,</span> <span class="s2">"Dummy Certificate"</span><span class="p">),</span>
     <span class="n">x509</span><span class="o">.</span><span class="n">NameAttribute</span><span class="p">(</span><span class="n">NameOID</span><span class="o">.</span><span class="n">COMMON_NAME</span><span class="p">,</span> <span class="n">cn</span><span class="p">),</span>
   <span class="p">])</span>
   <span class="n">backend</span> <span class="o">=</span> <span class="n">default_backend</span><span class="p">()</span>

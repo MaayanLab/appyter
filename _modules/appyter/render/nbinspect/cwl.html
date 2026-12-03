@@ -54,111 +54,111 @@
 <div class="viewcode-block" id="render_cwl_from_nbtemplate">
 <a class="viewcode-back" href="../../../../appyter.render.nbinspect.html#appyter.render.nbinspect.cwl.render_cwl_from_nbtemplate">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">render_cwl_from_nbtemplate</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="n">ipynb</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">info</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">&#39;&#39;&#39; Render a cwl representing the relevant Fields throughout the notebook.</span>
-<span class="sd">  &#39;&#39;&#39;</span>
+<span class="w">  </span><span class="sd">''' Render a cwl representing the relevant Fields throughout the notebook.</span>
+<span class="sd">  '''</span>
   <span class="n">fields</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">parse_fields_from_nbtemplate</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="n">deep</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
   <span class="n">schema</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s1">&#39;cwlVersion&#39;</span><span class="p">:</span> <span class="s1">&#39;v1.2&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;class&#39;</span><span class="p">:</span> <span class="s1">&#39;CommandLineTool&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;requirements&#39;</span><span class="p">:</span> <span class="p">[</span>
-        <span class="p">{</span><span class="s1">&#39;class&#39;</span><span class="p">:</span> <span class="s1">&#39;InlineJavascriptRequirement&#39;</span><span class="p">},</span>
-        <span class="p">{</span><span class="s1">&#39;class&#39;</span><span class="p">:</span> <span class="s1">&#39;LoadListingRequirement&#39;</span><span class="p">},</span>
+    <span class="s1">'cwlVersion'</span><span class="p">:</span> <span class="s1">'v1.2'</span><span class="p">,</span>
+    <span class="s1">'class'</span><span class="p">:</span> <span class="s1">'CommandLineTool'</span><span class="p">,</span>
+    <span class="s1">'requirements'</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s1">'class'</span><span class="p">:</span> <span class="s1">'InlineJavascriptRequirement'</span><span class="p">},</span>
+        <span class="p">{</span><span class="s1">'class'</span><span class="p">:</span> <span class="s1">'LoadListingRequirement'</span><span class="p">},</span>
     <span class="p">],</span>
   <span class="p">}</span>
   <span class="c1"># potentially extract info from appyter embedded metadata if not provided</span>
-  <span class="k">if</span> <span class="n">info</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s1">&#39;appyter&#39;</span> <span class="ow">in</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">and</span> <span class="s1">&#39;info&#39;</span> <span class="ow">in</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">&#39;appyter&#39;</span><span class="p">]:</span>
-    <span class="n">info</span> <span class="o">=</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">&#39;appyter&#39;</span><span class="p">][</span><span class="s1">&#39;info&#39;</span><span class="p">]</span>
+  <span class="k">if</span> <span class="n">info</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s1">'appyter'</span> <span class="ow">in</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">and</span> <span class="s1">'info'</span> <span class="ow">in</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">'appyter'</span><span class="p">]:</span>
+    <span class="n">info</span> <span class="o">=</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">'appyter'</span><span class="p">][</span><span class="s1">'info'</span><span class="p">]</span>
   <span class="k">if</span> <span class="n">info</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">schema</span><span class="o">.</span><span class="n">update</span><span class="p">({</span>
-      <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;appyter-</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-      <span class="s1">&#39;baseCommand&#39;</span><span class="p">:</span> <span class="p">[</span>
-        <span class="s1">&#39;python3&#39;</span><span class="p">,</span> <span class="s1">&#39;-u&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;-m&#39;</span><span class="p">,</span> <span class="s1">&#39;appyter&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;commandify&#39;</span><span class="p">,</span>
-        <span class="sa">f</span><span class="s2">&quot;/app/</span><span class="si">{</span><span class="n">ipynb</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;run&quot;</span>
+      <span class="s1">'id'</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"appyter-</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+      <span class="s1">'baseCommand'</span><span class="p">:</span> <span class="p">[</span>
+        <span class="s1">'python3'</span><span class="p">,</span> <span class="s1">'-u'</span><span class="p">,</span>
+        <span class="s1">'-m'</span><span class="p">,</span> <span class="s1">'appyter'</span><span class="p">,</span>
+        <span class="s1">'commandify'</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"/app/</span><span class="si">{</span><span class="n">ipynb</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"run"</span>
       <span class="p">],</span>
-      <span class="s2">&quot;hints&quot;</span><span class="p">:</span> <span class="p">[</span>
+      <span class="s2">"hints"</span><span class="p">:</span> <span class="p">[</span>
         <span class="p">{</span>
-          <span class="s2">&quot;class&quot;</span><span class="p">:</span> <span class="s2">&quot;DockerRequirement&quot;</span><span class="p">,</span>
-          <span class="s2">&quot;dockerPull&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;maayanlab/appyter-</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">&#39;version&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">__version__</span><span class="si">}</span><span class="s2">&quot;</span>
+          <span class="s2">"class"</span><span class="p">:</span> <span class="s2">"DockerRequirement"</span><span class="p">,</span>
+          <span class="s2">"dockerPull"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"maayanlab/appyter-</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">'version'</span><span class="p">]</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">}</span>
       <span class="p">],</span>
-      <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">&#39;title&#39;</span><span class="p">],</span>
-      <span class="s2">&quot;doc&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">&#39;description&#39;</span><span class="p">],</span>
-      <span class="s2">&quot;s:version&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">&#39;version&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">__version__</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-      <span class="s2">&quot;s:author&quot;</span><span class="p">:</span> <span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">author</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]</span> <span class="k">for</span> <span class="n">author</span> <span class="ow">in</span> <span class="n">info</span><span class="p">[</span><span class="s1">&#39;authors&#39;</span><span class="p">]),</span>
-      <span class="s2">&quot;s:license&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">&#39;license&#39;</span><span class="p">],</span>
-      <span class="s2">&quot;s:codeRepository&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">&#39;url&#39;</span><span class="p">],</span>
-      <span class="s2">&quot;s:keywords&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">&#39;tags&#39;</span><span class="p">],</span>
+      <span class="s2">"label"</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">'title'</span><span class="p">],</span>
+      <span class="s2">"doc"</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">'description'</span><span class="p">],</span>
+      <span class="s2">"s:version"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">'version'</span><span class="p">]</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+      <span class="s2">"s:author"</span><span class="p">:</span> <span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">author</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span> <span class="k">for</span> <span class="n">author</span> <span class="ow">in</span> <span class="n">info</span><span class="p">[</span><span class="s1">'authors'</span><span class="p">]),</span>
+      <span class="s2">"s:license"</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">'license'</span><span class="p">],</span>
+      <span class="s2">"s:codeRepository"</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">'url'</span><span class="p">],</span>
+      <span class="s2">"s:keywords"</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s1">'tags'</span><span class="p">],</span>
     <span class="p">})</span>
   <span class="k">else</span><span class="p">:</span>
     <span class="n">schema</span><span class="o">.</span><span class="n">update</span><span class="p">({</span>
-      <span class="s1">&#39;baseCommand&#39;</span><span class="p">:</span> <span class="p">[</span>
-        <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s1">&#39;-u&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;-m&#39;</span><span class="p">,</span> <span class="s1">&#39;appyter&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;commandify&#39;</span><span class="p">,</span>
+      <span class="s1">'baseCommand'</span><span class="p">:</span> <span class="p">[</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s1">'-u'</span><span class="p">,</span>
+        <span class="s1">'-m'</span><span class="p">,</span> <span class="s1">'appyter'</span><span class="p">,</span>
+        <span class="s1">'commandify'</span><span class="p">,</span>
         <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">),</span>
-        <span class="s2">&quot;run&quot;</span>
+        <span class="s2">"run"</span>
       <span class="p">],</span>
     <span class="p">})</span>
   <span class="c1">#</span>
   <span class="n">schema</span><span class="o">.</span><span class="n">update</span><span class="p">({</span>
-    <span class="s1">&#39;inputs&#39;</span><span class="p">:</span> <span class="p">[</span>
+    <span class="s1">'inputs'</span><span class="p">:</span> <span class="p">[</span>
       <span class="o">*</span><span class="n">dict_filter_none</span><span class="p">({</span>
-        <span class="n">field</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]:</span> <span class="n">field</span><span class="o">.</span><span class="n">to_cwl</span><span class="p">()</span>
+        <span class="n">field</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]:</span> <span class="n">field</span><span class="o">.</span><span class="n">to_cwl</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">fields</span>
       <span class="p">})</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span>
       <span class="p">{</span>
-        <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="s1">&#39;s&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;inputBinding&#39;</span><span class="p">:</span> <span class="p">{</span>
-          <span class="s1">&#39;prefix&#39;</span><span class="p">:</span> <span class="s1">&#39;-s&#39;</span><span class="p">,</span>
-          <span class="s1">&#39;separate&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-          <span class="s1">&#39;shellQuote&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">'id'</span><span class="p">:</span> <span class="s1">'s'</span><span class="p">,</span>
+        <span class="s1">'inputBinding'</span><span class="p">:</span> <span class="p">{</span>
+          <span class="s1">'prefix'</span><span class="p">:</span> <span class="s1">'-s'</span><span class="p">,</span>
+          <span class="s1">'separate'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+          <span class="s1">'shellQuote'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
         <span class="p">},</span>
-        <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;string?&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s1">&#39;Location to send realtime update stream&#39;</span><span class="p">,</span>
+        <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'string?'</span><span class="p">,</span>
+        <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'Location to send realtime update stream'</span><span class="p">,</span>
       <span class="p">},</span>
       <span class="p">{</span>
-        <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="s1">&#39;w&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;inputBinding&#39;</span><span class="p">:</span> <span class="p">{</span>
-          <span class="s1">&#39;prefix&#39;</span><span class="p">:</span> <span class="s1">&#39;-w&#39;</span><span class="p">,</span>
-          <span class="s1">&#39;separate&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-          <span class="s1">&#39;shellQuote&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">'id'</span><span class="p">:</span> <span class="s1">'w'</span><span class="p">,</span>
+        <span class="s1">'inputBinding'</span><span class="p">:</span> <span class="p">{</span>
+          <span class="s1">'prefix'</span><span class="p">:</span> <span class="s1">'-w'</span><span class="p">,</span>
+          <span class="s1">'separate'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+          <span class="s1">'shellQuote'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
         <span class="p">},</span>
-        <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;string&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;default&#39;</span><span class="p">:</span> <span class="s1">&#39;output&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;label&#39;</span><span class="p">:</span> <span class="s1">&#39;Work directory (all files are collected/output here)&#39;</span><span class="p">,</span>
+        <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'string'</span><span class="p">,</span>
+        <span class="s1">'default'</span><span class="p">:</span> <span class="s1">'output'</span><span class="p">,</span>
+        <span class="s1">'label'</span><span class="p">:</span> <span class="s1">'Work directory (all files are collected/output here)'</span><span class="p">,</span>
       <span class="p">},</span>
     <span class="p">],</span>
-    <span class="s1">&#39;outputs&#39;</span><span class="p">:</span> <span class="p">[</span>
+    <span class="s1">'outputs'</span><span class="p">:</span> <span class="p">[</span>
       <span class="p">{</span>
-        <span class="s1">&#39;id&#39;</span><span class="p">:</span> <span class="s1">&#39;report&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;Directory&#39;</span><span class="p">,</span>
-        <span class="s1">&#39;outputBinding&#39;</span><span class="p">:</span> <span class="p">{</span>
-          <span class="s1">&#39;glob&#39;</span><span class="p">:</span> <span class="s1">&#39;$(inputs.w)&#39;</span><span class="p">,</span>
+        <span class="s1">'id'</span><span class="p">:</span> <span class="s1">'report'</span><span class="p">,</span>
+        <span class="s1">'type'</span><span class="p">:</span> <span class="s1">'Directory'</span><span class="p">,</span>
+        <span class="s1">'outputBinding'</span><span class="p">:</span> <span class="p">{</span>
+          <span class="s1">'glob'</span><span class="p">:</span> <span class="s1">'$(inputs.w)'</span><span class="p">,</span>
         <span class="p">},</span>
       <span class="p">},</span>
     <span class="p">],</span>
-    <span class="s1">&#39;s:programmingLanguage&#39;</span><span class="p">:</span> <span class="s1">&#39;Python&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;$namespaces&#39;</span><span class="p">:</span> <span class="p">{</span>
-      <span class="s1">&#39;s&#39;</span><span class="p">:</span> <span class="s1">&#39;https://schema.org&#39;</span><span class="p">,</span>
+    <span class="s1">'s:programmingLanguage'</span><span class="p">:</span> <span class="s1">'Python'</span><span class="p">,</span>
+    <span class="s1">'$namespaces'</span><span class="p">:</span> <span class="p">{</span>
+      <span class="s1">'s'</span><span class="p">:</span> <span class="s1">'https://schema.org'</span><span class="p">,</span>
     <span class="p">},</span>
-    <span class="s1">&#39;$schemas&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;https://schema.org/version/latest/schemaorg-current-http.rdf&#39;</span><span class="p">],</span>
+    <span class="s1">'$schemas'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'https://schema.org/version/latest/schemaorg-current-http.rdf'</span><span class="p">],</span>
   <span class="p">})</span>
   <span class="k">return</span> <span class="n">schema</span></div>
 
 
 
-<span class="nd">@nbinspect</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="n">help</span><span class="o">=</span><span class="s1">&#39;Create CWL Tool definition for appyter&#39;</span><span class="p">)</span>
-<span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s1">&#39;-o&#39;</span><span class="p">,</span> <span class="s1">&#39;--output&#39;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s1">&#39;-&#39;</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">click</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="s1">&#39;w&#39;</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s1">&#39;The output location of the inspection json&#39;</span><span class="p">)</span>
-<span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s1">&#39;-i&#39;</span><span class="p">,</span> <span class="s1">&#39;--info&#39;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">click</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="s1">&#39;r&#39;</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s1">&#39;An appyter.json file for extra metadata as described in https://github.com/MaayanLab/appyter-catalog/blob/master/schema/appyter-validator.json&#39;</span><span class="p">)</span>
-<span class="nd">@click_option_setenv</span><span class="p">(</span><span class="s1">&#39;--cwd&#39;</span><span class="p">,</span> <span class="n">envvar</span><span class="o">=</span><span class="s1">&#39;APPYTER_CWD&#39;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">(),</span> <span class="n">help</span><span class="o">=</span><span class="s1">&#39;The directory to treat as the current working directory for templates and execution&#39;</span><span class="p">)</span>
-<span class="nd">@click_argument_setenv</span><span class="p">(</span><span class="s1">&#39;ipynb&#39;</span><span class="p">,</span> <span class="n">envvar</span><span class="o">=</span><span class="s1">&#39;APPYTER_IPYNB&#39;</span><span class="p">)</span>
+<span class="nd">@nbinspect</span><span class="o">.</span><span class="n">command</span><span class="p">(</span><span class="n">help</span><span class="o">=</span><span class="s1">'Create CWL Tool definition for appyter'</span><span class="p">)</span>
+<span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s1">'-o'</span><span class="p">,</span> <span class="s1">'--output'</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s1">'-'</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">click</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="s1">'w'</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s1">'The output location of the inspection json'</span><span class="p">)</span>
+<span class="nd">@click</span><span class="o">.</span><span class="n">option</span><span class="p">(</span><span class="s1">'-i'</span><span class="p">,</span> <span class="s1">'--info'</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">click</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="s1">'r'</span><span class="p">),</span> <span class="n">help</span><span class="o">=</span><span class="s1">'An appyter.json file for extra metadata as described in https://github.com/MaayanLab/appyter-catalog/blob/master/schema/appyter-validator.json'</span><span class="p">)</span>
+<span class="nd">@click_option_setenv</span><span class="p">(</span><span class="s1">'--cwd'</span><span class="p">,</span> <span class="n">envvar</span><span class="o">=</span><span class="s1">'APPYTER_CWD'</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">(),</span> <span class="n">help</span><span class="o">=</span><span class="s1">'The directory to treat as the current working directory for templates and execution'</span><span class="p">)</span>
+<span class="nd">@click_argument_setenv</span><span class="p">(</span><span class="s1">'ipynb'</span><span class="p">,</span> <span class="n">envvar</span><span class="o">=</span><span class="s1">'APPYTER_IPYNB'</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">cwl</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
   <span class="n">cwd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span>
-  <span class="n">env</span> <span class="o">=</span> <span class="n">get_jinja2_env</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="o">=</span><span class="n">ipynb</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s1">&#39;inspect&#39;</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
-  <span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">join_slash</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">),</span> <span class="s1">&#39;r&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+  <span class="n">env</span> <span class="o">=</span> <span class="n">get_jinja2_env</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">get_env</span><span class="p">(</span><span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="o">=</span><span class="n">ipynb</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s1">'inspect'</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+  <span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">join_slash</span><span class="p">(</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">),</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
     <span class="n">nbtemplate</span> <span class="o">=</span> <span class="n">nb_from_ipynb_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
   <span class="n">info</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">info</span><span class="p">)</span> <span class="k">if</span> <span class="n">info</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
   <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">render_cwl_from_nbtemplate</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">nbtemplate</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">ipynb</span><span class="o">=</span><span class="n">ipynb</span><span class="p">,</span> <span class="n">info</span><span class="o">=</span><span class="n">info</span><span class="p">),</span> <span class="n">output</span><span class="p">)</span>

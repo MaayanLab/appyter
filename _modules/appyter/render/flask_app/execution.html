@@ -37,57 +37,83 @@
   <h1>Source code for appyter.render.flask_app.execution</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.prepare</span><span class="w"> </span><span class="kn">import</span> <span class="n">_prepare_data</span><span class="p">,</span> <span class="n">_prepare_request</span><span class="p">,</span> <span class="n">_prepare_results</span><span class="p">,</span> <span class="n">_prepare_storage</span><span class="p">,</span> <span class="n">_prepare_executor</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span><span class="p">,</span> <span class="n">forward_token</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.room_manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">enter_room</span><span class="p">,</span> <span class="n">find_room</span><span class="p">,</span> <span class="n">room_lock</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">sanitize_sha1sum</span><span class="p">,</span> <span class="n">generate_uuid</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_url</span>
 
+<div class="viewcode-block" id="executor_callback_url">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.executor_callback_url">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">executor_callback_url</span><span class="p">(</span><span class="n">request_url</span><span class="p">,</span> <span class="n">internal_url</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Executions report back to the appyter over socket.io at the url they were submitted from,</span>
+<span class="sd">  when configured (e.g. in kubernetes), we use the appyter's internal url instead of the public one</span>
+<span class="sd">  '''</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">internal_url</span><span class="p">:</span> <span class="k">return</span> <span class="n">request_url</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
+  <span class="n">request</span><span class="p">,</span> <span class="n">internal</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="n">request_url</span><span class="p">),</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="n">internal_url</span><span class="p">)</span>
+  <span class="k">return</span> <span class="n">request</span><span class="o">.</span><span class="n">_replace</span><span class="p">(</span><span class="n">scheme</span><span class="o">=</span><span class="n">internal</span><span class="o">.</span><span class="n">scheme</span><span class="p">,</span> <span class="n">netloc</span><span class="o">=</span><span class="n">internal</span><span class="o">.</span><span class="n">netloc</span><span class="p">)</span><span class="o">.</span><span class="n">geturl</span><span class="p">()</span></div>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_instance_exists</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">):</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+  <span class="n">storage</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_prepare_storage</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+  <span class="k">def</span><span class="w"> </span><span class="nf">exists</span><span class="p">():</span>
+    <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'output'</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)))</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
+      <span class="k">return</span> <span class="n">fs</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'IPYNB'</span><span class="p">]))</span>
+  <span class="k">return</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">exists</span><span class="p">)</span>
+
 <span class="c1"># construct/join a notebook</span>
 <div class="viewcode-block" id="submit">
 <a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.submit">[docs]</a>
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">&#39;submit&#39;</span><span class="p">)</span>
+<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">'submit'</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">sess</span><span class="p">:</span>
-    <span class="n">config</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">&#39;config&#39;</span><span class="p">]</span>
-    <span class="n">request_url</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">&#39;request_url&#39;</span><span class="p">]</span>
-    <span class="n">executor</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">&#39;executor&#39;</span><span class="p">]</span>
+    <span class="n">config</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span>
+    <span class="n">request_url</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'request_url'</span><span class="p">]</span>
+    <span class="n">executor</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">]</span>
   <span class="c1">#</span>
   <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_id</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
   <span class="k">elif</span> <span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">dict</span><span class="p">:</span>
-    <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">&#39;Unrecognized data type&#39;</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">'Unrecognized data type'</span><span class="p">)</span>
   <span class="c1">#</span>
-  <span class="k">if</span> <span class="s1">&#39;_id&#39;</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
-    <span class="n">instance_id</span> <span class="o">=</span> <span class="n">sanitize_sha1sum</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">&#39;_id&#39;</span><span class="p">])</span>
-    <span class="k">assert</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">&#39;Invalid session id&#39;</span>
+  <span class="k">if</span> <span class="s1">'_id'</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
+    <span class="n">instance_id</span> <span class="o">=</span> <span class="n">sanitize_sha1sum</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_id'</span><span class="p">])</span>
+    <span class="k">assert</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'Invalid session id'</span>
     <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+    <span class="c1"># only instances which exist can be executed</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="k">await</span> <span class="n">find_room</span><span class="p">(</span><span class="n">instance_id</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="k">await</span> <span class="n">_instance_exists</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">):</span>
+      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'This instance does not exist.'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
+      <span class="k">return</span>
   <span class="k">else</span><span class="p">:</span>
     <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
     <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="k">await</span> <span class="n">_prepare_data</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
     <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="k">await</span> <span class="n">_prepare_request</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
     <span class="n">instance_id</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_prepare_results</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
   <span class="c1">#</span>
-  <span class="k">if</span> <span class="s1">&#39;catalog-integration&#39;</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s1">&#39;_config&#39;</span><span class="p">][</span><span class="s1">&#39;EXTRAS&#39;</span><span class="p">]:</span>
+  <span class="k">if</span> <span class="s1">'catalog-integration'</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'EXTRAS'</span><span class="p">]:</span>
     <span class="c1"># if you execute the notebook, it should get registered</span>
-    <span class="c1">#  we&#39;ll omit metadata which would already be captured</span>
+    <span class="c1">#  we'll omit metadata which would already be captured</span>
     <span class="c1">#  when the instance was created</span>
     <span class="k">try</span><span class="p">:</span>
       <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.notebooks</span><span class="w"> </span><span class="kn">import</span> <span class="n">InstanceInfo</span><span class="p">,</span> <span class="n">add_instance</span>
       <span class="k">await</span> <span class="n">add_instance</span><span class="p">(</span>
         <span class="n">InstanceInfo</span><span class="p">(</span><span class="n">instance</span><span class="o">=</span><span class="n">instance_id</span><span class="p">),</span>
-        <span class="n">auth</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;_auth&#39;</span><span class="p">),</span>
-        <span class="n">config</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;_config&#39;</span><span class="p">),</span>
+        <span class="n">auth</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_auth'</span><span class="p">),</span>
+        <span class="n">config</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_config'</span><span class="p">),</span>
       <span class="p">)</span>
     <span class="k">except</span><span class="p">:</span>
       <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
   <span class="c1">#</span>
   <span class="k">if</span> <span class="k">await</span> <span class="n">find_room</span><span class="p">(</span><span class="n">instance_id</span><span class="p">):</span>
-    <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">&#39;status&#39;</span><span class="p">,</span> <span class="s1">&#39;Joining existing execution...&#39;</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
+    <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'status'</span><span class="p">,</span> <span class="s1">'Joining existing execution...'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
     <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)</span>
   <span class="k">else</span><span class="p">:</span>
     <span class="k">try</span><span class="p">:</span>
@@ -96,28 +122,29 @@
         <span class="k">async</span> <span class="k">with</span> <span class="n">room_lock</span><span class="p">(</span><span class="n">instance_id</span><span class="p">):</span>
           <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)</span>
           <span class="k">try</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">&#39;status&#39;</span><span class="p">,</span> <span class="s1">&#39;Submitting execution...&#39;</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">instance_id</span><span class="p">)</span>
+            <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'status'</span><span class="p">,</span> <span class="s1">'Submitting execution...'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">instance_id</span><span class="p">)</span>
             <span class="n">job</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-              <span class="n">cwd</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;output/</span><span class="si">{</span><span class="n">instance_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-              <span class="n">ipynb</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;IPYNB&#39;</span><span class="p">]),</span>
+              <span class="n">cwd</span><span class="o">=</span><span class="sa">f</span><span class="s2">"output/</span><span class="si">{</span><span class="n">instance_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+              <span class="n">ipynb</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'IPYNB'</span><span class="p">]),</span>
               <span class="n">session</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span>
               <span class="nb">id</span><span class="o">=</span><span class="n">generate_uuid</span><span class="p">(),</span>
-              <span class="n">url</span><span class="o">=</span><span class="n">join_url</span><span class="p">(</span><span class="n">request_url</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">),</span>
+              <span class="c1"># the execution authenticates with this token to report back to the instance's room</span>
+              <span class="n">url</span><span class="o">=</span><span class="n">join_url</span><span class="p">(</span><span class="n">executor_callback_url</span><span class="p">(</span><span class="n">request_url</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'INTERNAL_URL'</span><span class="p">)),</span> <span class="n">instance_id</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'?'</span> <span class="o">+</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlencode</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="n">forward_token</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'SECRET_KEY'</span><span class="p">],</span> <span class="n">instance_id</span><span class="p">))),</span>
               <span class="n">storage</span><span class="o">=</span><span class="n">storage</span><span class="p">,</span>
-              <span class="n">debug</span><span class="o">=</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;DEBUG&#39;</span><span class="p">],</span>
+              <span class="n">debug</span><span class="o">=</span><span class="n">config</span><span class="p">[</span><span class="s1">'DEBUG'</span><span class="p">],</span>
             <span class="p">)</span>
             <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">executor</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="o">**</span><span class="n">job</span><span class="p">):</span>
-              <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">event</span><span class="o">=</span><span class="n">msg</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">],</span> <span class="n">data</span><span class="o">=</span><span class="n">msg</span><span class="p">[</span><span class="s1">&#39;data&#39;</span><span class="p">],</span> <span class="n">to</span><span class="o">=</span><span class="n">instance_id</span><span class="p">))</span>
+              <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">event</span><span class="o">=</span><span class="n">msg</span><span class="p">[</span><span class="s1">'type'</span><span class="p">],</span> <span class="n">data</span><span class="o">=</span><span class="n">msg</span><span class="p">[</span><span class="s1">'data'</span><span class="p">],</span> <span class="n">to</span><span class="o">=</span><span class="n">instance_id</span><span class="p">))</span>
           <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
             <span class="k">raise</span>
           <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
             <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
-            <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">&#39;error&#39;</span><span class="p">,</span> <span class="s1">&#39;An unhandled executor error occurred, please try again later.&#39;</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
+            <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'An unhandled executor error occurred, please try again later.'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
       <span class="k">raise</span>
     <span class="k">except</span><span class="p">:</span>
       <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
-      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">&#39;error&#39;</span><span class="p">,</span> <span class="s1">&#39;An unhandled initialization error occurred, please try again later.&#39;</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
+      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'An unhandled initialization error occurred, please try again later.'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
       <span class="k">raise</span></div>
 
 </pre></div>

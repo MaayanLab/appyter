@@ -47,7 +47,7 @@
 <p>A mixin for splitting up large <cite>emit</cite> calls into <cite>chunked</cite> calls of lower priority</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="appyter.ext.socketio.chunked_emit.ChunkedEmitMixin.CHUNK_SIZE">
-<span class="sig-name descname"><span class="pre">CHUNK_SIZE</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1048576</span></em><a class="headerlink" href="#appyter.ext.socketio.chunked_emit.ChunkedEmitMixin.CHUNK_SIZE" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">CHUNK_SIZE</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">262144</span></em><a class="headerlink" href="#appyter.ext.socketio.chunked_emit.ChunkedEmitMixin.CHUNK_SIZE" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -114,7 +114,7 @@ attempt fails. The default is <code class="docutils literal notranslate"><span c
 <p>Note: this method is a coroutine.</p>
 <p>Example usage:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">sio</span> <span class="o">=</span> <span class="n">socketio</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">()</span>
-<span class="k">await</span> <span class="n">sio</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s1">&#39;http://localhost:5000&#39;</span><span class="p">)</span>
+<span class="k">await</span> <span class="n">sio</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s1">'http://localhost:5000'</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -146,7 +146,7 @@ attempt fails. The default is <code class="docutils literal notranslate"><span c
 <p>A mixin for queuing <cite>emit</cite> calls to get triggered sequentially when <cite>emit_enabled</cite> event is set</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="appyter.ext.socketio.priority_queued_emit.PriorityQueuedEmitMixin.disconnect">
-<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">disconnect</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/socketio/priority_queued_emit.html#PriorityQueuedEmitMixin.disconnect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.socketio.priority_queued_emit.PriorityQueuedEmitMixin.disconnect" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">disconnect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">flush_timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/socketio/priority_queued_emit.html#PriorityQueuedEmitMixin.disconnect"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.socketio.priority_queued_emit.PriorityQueuedEmitMixin.disconnect" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -166,9 +166,17 @@ attempt fails. The default is <code class="docutils literal notranslate"><span c
 <p>Server with packet forwarding.
 <cite>async with</cite> is necessary for initialization</p>
 <dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.socketio.server.AsyncServer.can_forward">
+<em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">can_forward</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/socketio/server.html#AsyncServer.can_forward"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.socketio.server.AsyncServer.can_forward" title="Link to this definition">¶</a></dt>
+<dd><p>Whether the client <cite>sid</cite> may forward messages to <cite>to</cite>, by default it may not</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="appyter.ext.socketio.server.AsyncServer.forward">
 <em class="property"><span class="pre">async</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">forward</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/socketio/server.html#AsyncServer.forward"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.socketio.server.AsyncServer.forward" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Relay an event to a room (<cite>sid</cite> is the sender, None for the server itself), unlike <cite>forward</cite>
+events received from clients, this isn’t checked</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="appyter.ext.socketio.server.AsyncServer.on">
@@ -193,17 +201,17 @@ defined by passing <code class="docutils literal notranslate"><span class="pre">
 </dl>
 <p>Example usage:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># as a decorator:</span>
-<span class="nd">@sio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">&#39;connect&#39;</span><span class="p">,</span> <span class="n">namespace</span><span class="o">=</span><span class="s1">&#39;/chat&#39;</span><span class="p">)</span>
+<span class="nd">@sio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">'connect'</span><span class="p">,</span> <span class="n">namespace</span><span class="o">=</span><span class="s1">'/chat'</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">connect_handler</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">environ</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">&#39;Connection request&#39;</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">environ</span><span class="p">[</span><span class="s1">&#39;REMOTE_ADDR&#39;</span><span class="p">]</span> <span class="ow">in</span> <span class="n">blacklisted</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'Connection request'</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">environ</span><span class="p">[</span><span class="s1">'REMOTE_ADDR'</span><span class="p">]</span> <span class="ow">in</span> <span class="n">blacklisted</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># reject</span>
 
 <span class="c1"># as a method:</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">message_handler</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">&#39;Received message: &#39;</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>
-    <span class="n">sio</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="s1">&#39;response&#39;</span><span class="p">)</span>
-<span class="n">socket_io</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">&#39;message&#39;</span><span class="p">,</span> <span class="n">namespace</span><span class="o">=</span><span class="s1">&#39;/chat&#39;</span><span class="p">,</span> <span class="n">handler</span><span class="o">=</span><span class="n">message_handler</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'Received message: '</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>
+    <span class="n">sio</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="s1">'response'</span><span class="p">)</span>
+<span class="n">socket_io</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">'message'</span><span class="p">,</span> <span class="n">namespace</span><span class="o">=</span><span class="s1">'/chat'</span><span class="p">,</span> <span class="n">handler</span><span class="o">=</span><span class="n">message_handler</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>The arguments passed to the handler function depend on the event type:</p>
@@ -278,6 +286,7 @@ argument, followed by any arguments specific to the event.</p></li>
 </li>
 <li><a class="reference internal" href="#module-appyter.ext.socketio.server">appyter.ext.socketio.server module</a><ul>
 <li><a class="reference internal" href="#appyter.ext.socketio.server.AsyncServer"><code class="docutils literal notranslate"><span class="pre">AsyncServer</span></code></a><ul>
+<li><a class="reference internal" href="#appyter.ext.socketio.server.AsyncServer.can_forward"><code class="docutils literal notranslate"><span class="pre">AsyncServer.can_forward()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.socketio.server.AsyncServer.forward"><code class="docutils literal notranslate"><span class="pre">AsyncServer.forward()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.socketio.server.AsyncServer.on"><code class="docutils literal notranslate"><span class="pre">AsyncServer.on()</span></code></a></li>
 </ul>

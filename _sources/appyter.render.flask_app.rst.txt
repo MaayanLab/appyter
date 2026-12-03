@@ -100,6 +100,22 @@ appyter.render.flask\_app.static module
    :undoc-members:
    :show-inheritance:
 
+appyter.render.flask\_app.test\_proxy\_fix module
+-------------------------------------------------
+
+.. automodule:: appyter.render.flask_app.test_proxy_fix
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.render.flask\_app.test\_upload module
+---------------------------------------------
+
+.. automodule:: appyter.render.flask_app.test_upload
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.render.flask\_app.upload module
 ---------------------------------------
 
