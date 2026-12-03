@@ -52,19 +52,24 @@ def _example_urls():
         if isinstance(example, str):
           yield example
 
-def _is_example_url(url):
-  ''' Whether the url is one of the appyter's examples, relative examples are resolved by the
-  browser (against the page) so for those we compare the path & query of an http(s) url
+def _example_url(url):
+  ''' The appyter's example which the (requested) url corresponds to, if any, as the url to fetch.
+
+  The path of the request is percent-decoded (e.g. an example's `%2C` arrives as `,`) so urls are
+   compared decoded, the example's own url is then fetched as is. Relative examples are resolved by
+   the browser (against the page) so for those we compare the path & query of an http(s) url.
   '''
+  unquote = urllib.parse.unquote
   url_parsed = urllib.parse.urlsplit(url)
   for example in _example_urls():
-    if url == example: return True
+    if url == example or ('://' in example and unquote(url) == unquote(example)):
+      return example
     if '://' not in example and url_parsed.scheme in {'http', 'https'}:
       example_parsed = urllib.parse.urlsplit(example)
-      example_path = posixpath.normpath('/' + example_parsed.path).lstrip('/')
-      if url_parsed.path.endswith('/' + example_path) and url_parsed.query == example_parsed.query:
-        return True
-  return False
+      example_path = posixpath.normpath('/' + unquote(example_parsed.path)).lstrip('/')
+      if unquote(url_parsed.path).endswith('/' + example_path) and unquote(url_parsed.query) == unquote(example_parsed.query):
+        return url
+  return None
 
 @route_join_with_or_without_slash(core, 'check', '<path:path>', methods=['GET'])
 def check(path):
@@ -78,7 +83,8 @@ def check(path):
   #  (`file:/path` is a valid local path as is)
   path = re.sub(r'^(?!file:)([a-zA-Z][a-zA-Z0-9+.-]*):/(?!/)', r'\1://', path)
   url = path + (('?'+qs) if qs else '')
-  if not _is_example_url(url):
+  url = _example_url(url)
+  if url is None:
     abort(404)
   fs, fs_path = url_to_fs(url)
   if fs.exists(fs_path):

@@ -42,6 +42,10 @@ def test_check_only_examples(client, examples, tmp_path):
   # relative examples are resolved by the browser
   ('static/b.txt', 'https://appyter.example.com/prefix/static/b.txt', 'https://appyter.example.com/prefix/static/b.txt'),
   ('/static/b.txt?x=1', 'http://localhost:5000/static/b.txt?x=1', 'http://localhost:5000/static/b.txt?x=1'),
+  # the request's path is percent-decoded: the example is fetched as written
+  ('https://example.com/a+b%2C+c.csv', 'https://example.com/a+b%2C+c.csv', 'https://example.com/a+b%2C+c.csv'),
+  ('https://example.com/a%20b.csv', 'https:/example.com/a%20b.csv', 'https://example.com/a%20b.csv'),
+  ('static/a%20b.txt', 'https://appyter.example.com/prefix/static/a%20b.txt', 'https://appyter.example.com/prefix/static/a b.txt'),
 ])
 def test_check_url(client, examples, monkeypatch, example, requested, expected):
   examples.update(example=example)
@@ -56,6 +60,7 @@ def test_check_url(client, examples, monkeypatch, example, requested, expected):
   ('static/b.txt', 'https://appyter.example.com/static/c.txt'),
   ('static/b.txt', 'file:///static/b.txt'),
   ('static/b.txt?x=1', 'https://appyter.example.com/static/b.txt?x=2'),
+  ('https://example.com/a%2Cb.csv', 'https://example.com/a%2Cc.csv'),
 ])
 def test_check_url_not_example(client, examples, monkeypatch, example, requested):
   examples.update(example=example)
