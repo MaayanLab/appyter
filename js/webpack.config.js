@@ -138,6 +138,12 @@ export default function (_env, argv) {
         ],
       }),
     ].filter(Boolean),
+    optimization: {
+      // every entry has its own runtime, all of them sharing the chunks: analyzing used exports per runtime
+      //  emits differently trimmed copies of the same module (e.g. svelte/internal) which then clash
+      //  (`component_subscribe is not a function`)
+      usedExports: 'global',
+    },
     externals: {
       'requirejs': 'requirejs',
       'jquery': 'jquery',
