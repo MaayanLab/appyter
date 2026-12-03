@@ -24,16 +24,40 @@ async def stream_readline_to_queue(stream, queue, chunk_size=65536):
   else:
     await queue.put((None, True))
 
-async def ensure_terminated(proc: asyncio.subprocess.Process):
+async def ensure_terminated(proc: asyncio.subprocess.Process, grace=5):
+  ''' Terminate the process, kill it if it's still running after `grace` seconds
+  '''
   try:
     if proc.returncode is None:
       proc.terminate()
-    await asyncio.sleep(5000)
+      try:
+        await asyncio.wait_for(proc.wait(), grace)
+      except asyncio.TimeoutError:
+        pass
   finally:
     if proc.returncode is None:
       proc.kill()
+      try:
+        await asyncio.wait_for(proc.wait(), grace)
+      except asyncio.TimeoutError:
+        logger.warning(f"process {proc.pid} didn't exit after being killed")
+      except RuntimeError:
+        # the event loop is gone (e.g. we're shutting down), the process was killed regardless
+        pass
 
-async def sh(*args, chunk_size=65536, **kwargs):
+async def _end_after_exit(proc, reader, queue, grace):
+  ''' Once the process exits, stop reading its stdout after a grace period: processes it left
+  behind (e.g. if it was killed) may have inherited stdout, then EOF would never come.
+  '''
+  await proc.wait()
+  try:
+    await asyncio.wait_for(asyncio.shield(reader), grace)
+  except asyncio.TimeoutError:
+    logger.warning(f"process exited ({proc.returncode}) but its stdout is still open, ignoring the rest")
+    reader.cancel()
+    await queue.put((None, True))
+
+async def sh(*args, chunk_size=65536, exit_grace=5, **kwargs):
   ''' An opinionated asyncio shell that logs stderr & yields stdout, done
   Unlike standard create_subprocess_exec: LimitOverrunError should not be possible.
   '''
@@ -45,8 +69,9 @@ async def sh(*args, chunk_size=65536, **kwargs):
     limit=chunk_size * 2,
     **kwargs,
   )
+  reader = asyncio.create_task(stream_readline_to_queue(proc.stdout, stdout_queue, chunk_size=chunk_size))
+  watcher = asyncio.create_task(_end_after_exit(proc, reader, stdout_queue, exit_grace))
   try:
-    reader = asyncio.create_task(stream_readline_to_queue(proc.stdout, stdout_queue, chunk_size=chunk_size))
     while True:
       msg, done = await stdout_queue.get()
       if isinstance(msg, bytes):
@@ -55,9 +80,8 @@ async def sh(*args, chunk_size=65536, **kwargs):
         raise msg
       stdout_queue.task_done()
       if done: break
-    await reader
     yield await proc.wait(), True
-  except:
-    raise
   finally:
+    watcher.cancel()
+    if not reader.done(): reader.cancel()
     asyncio.create_task(ensure_terminated(proc))

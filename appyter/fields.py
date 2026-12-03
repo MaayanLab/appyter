@@ -254,7 +254,8 @@ class Field(dict):
   def render_value(self):
     ''' (SAFE) Effective safe value ready to be displayed, specifically for Markdown output.
     '''
-    return Markup(self.value)
+    from markupsafe import escape
+    return escape(self.value)
 
   def __str__(self):
     ''' (SAFE) The default str(Field) is just safe_value

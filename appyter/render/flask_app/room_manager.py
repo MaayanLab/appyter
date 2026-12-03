@@ -7,7 +7,7 @@ import contextlib
 import logging
 logger = logging.getLogger(__name__)
 
-from appyter.render.flask_app.socketio import socketio
+from appyter.render.flask_app.socketio import socketio, on_disconnect
 
 rooms = {}
 
@@ -70,15 +70,22 @@ async def room_lock(room_id):
 @socketio.on('join')
 async def on_join(client_sid, room_data):
   if type(room_data) == str: room_data = {'_id': room_data}
-  await enter_room(client_sid, room_data['_id'])
+  if not isinstance(room_data, dict) or not isinstance(room_data.get('_id'), str): return
+  # only execution rooms can be joined (not e.g. the room of another client's sid)
+  from appyter.ext.uuid import sanitize_sha1sum
+  room_id = sanitize_sha1sum(room_data['_id'])
+  if room_id is None: return
+  await enter_room(client_sid, room_id)
 
 @socketio.on('forward')
 async def forward(client_sid, data):
+  ''' Record messages forwarded to rooms (only those which were allowed, see `AsyncServer.forward`)
+  '''
   global rooms
   if data['to'] in rooms:
     rooms[data['to']]['messages'].append(data)
 
-@socketio.on('disconnect')
+@on_disconnect
 async def _(client_sid):
   for room in socketio.rooms(client_sid):
     await remove_client_from_room(room, client_sid)

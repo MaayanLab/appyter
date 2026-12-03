@@ -1,6 +1,6 @@
 import re
 from appyter.fields import Field
-from appyter.ext.re import re_full
+from appyter.ext.re import re_full, re_fullmatch
 
 class TextField(Field):
   r''' Representing a field that accepts a multi-line string
@@ -34,7 +34,7 @@ class TextField(Field):
     if self.raw_value is None:
       return not self.args.get('required')
     else:
-      return re.match(re_full(self.args['constraint']), self.raw_value, re.MULTILINE | re.DOTALL)
+      return re_fullmatch(self.args['constraint'], self.raw_value, re.MULTILINE | re.DOTALL)
 
   @property
   def safe_value(self):

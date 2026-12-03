@@ -8,7 +8,7 @@ from appyter.ext.click import click_option_setenv
 def create_app(**kwargs):
   from aiohttp import web
   #
-  from appyter.orchestration.dispatcher.core import core
+  from appyter.orchestration.dispatcher.core import create_core
   from appyter.orchestration.dispatcher.socketio import socketio
   from appyter.ext.urllib import join_slash
   #
@@ -22,10 +22,14 @@ def create_app(**kwargs):
     TIMEOUT=kwargs.get('timeout'),
     DEBUG=kwargs.get('debug'),
     PREFIX=kwargs.get('prefix', '').rstrip('/'),
+    TOKEN=kwargs.get('token'),
+    EXECUTOR_PATTERN=kwargs.get('executor_pattern'),
+    MAX_QUEUED=kwargs.get('max_queued'),
   )
+  core = create_core(config)
   if config['PREFIX']:
     app = web.Application()
-    app['config'] = core['config'] = config
+    app['config'] = config
     #
     logger.info('Registering prefix redirect')
     async def redirect_to_prefix(request):
@@ -35,7 +39,6 @@ def create_app(**kwargs):
     app.add_subapp(config['PREFIX'], core)
   else:
     app = core
-    app['config'] = config
   #
   logger.info('Initializing socketio...')
   socketio.attach(app, join_slash(app['config']['PREFIX'], 'socket.io'))
@@ -50,6 +53,9 @@ def create_app(**kwargs):
 @click_option_setenv('--jobs', envvar='APPYTER_JOBS', type=int, default=2, help='Number of concurrent jobs to dispatch')
 @click_option_setenv('--jobs-per-image', envvar='APPYTER_JOBS_PER_IMAGE', type=int, default=1, help='Number of concurrent jobs to dispatch for any individual appyter image')
 @click_option_setenv('--timeout', envvar='APPYTER_TIMEOUT', type=float, default=None, help='How long in seconds a job can run before it is cancelled')
+@click_option_setenv('--token', envvar='APPYTER_DISPATCHER_TOKEN', default=None, help='A secret the appyters submitting jobs need to provide (they use APPYTER_DISPATCHER_TOKEN as well)')
+@click_option_setenv('--executor-pattern', envvar='APPYTER_DISPATCHER_EXECUTOR_PATTERN', default=None, help='A regular expression the executors of jobs must match (e.g. `kube::maayanlab/appyter-.+`), by default any kube/docker executor with only fuse/resources options')
+@click_option_setenv('--max-queued', envvar='APPYTER_DISPATCHER_MAX_QUEUED', type=int, default=1000, help='The maximum number of jobs in the queue')
 @click_option_setenv('--debug', envvar='APPYTER_DEBUG', type=bool, default=True, help='Whether or not we should be in debugging mode, not for use in multi-tenant situations')
 def dispatcher(*args, **kwargs):
   from appyter.ext.aiohttp import run_app

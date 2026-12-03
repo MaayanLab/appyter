@@ -6,6 +6,14 @@ logger = logging.getLogger(__name__)
 from appyter.cli import cli
 from appyter.ext.click import Json, click_option_setenv, click_argument_setenv
 
+def proxy_fix(flask_app):
+  ''' Behind a proxy, use the scheme of the original request (X-Forwarded-Proto) for urls built from it
+  (e.g. `url_for(..., public=True)`): aiohttp_wsgi derives it from the connection to the appyter
+  '''
+  from werkzeug.middleware.proxy_fix import ProxyFix
+  flask_app.wsgi_app = ProxyFix(flask_app.wsgi_app, x_for=1, x_proto=1)
+  return flask_app
+
 def create_app(**kwargs):
   ''' Completely initialize the flask application
   '''
@@ -68,6 +76,8 @@ def create_app(**kwargs):
   CORS(flask_app)
   flask_app.config.update(config)
   flask_app.debug = config['DEBUG']
+  if config['PROXY']:
+    proxy_fix(flask_app)
   #
   logger.info('Registering blueprints...')
   flask_app.register_blueprint(core)

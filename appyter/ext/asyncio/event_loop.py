@@ -27,10 +27,13 @@ class EventLoopThread(threading.Thread):
   def __init__(self, loop=None):
     super().__init__()
     self.close = threading.Event()
+    # set once the loop is running in this thread
+    self.running = threading.Event()
     self.loop = loop or asyncio.get_event_loop()
 
   async def _run(self):
     logger.debug("Event loop started")
+    self.running.set()
     try:
       await self.loop.run_in_executor(None, self.close.wait)
     except:
@@ -54,6 +57,8 @@ class EventLoopThread(threading.Thread):
     try:
       self.loop.run_until_complete(self._run())
     finally:
+      # unblock new_event_loop should the loop fail to start
+      self.running.set()
       logger.debug(f"Event loop closed.")
 
   def stop(self):
@@ -84,6 +89,12 @@ def new_event_loop():
   loop.set_default_executor(loop_executor)
   loop_thread = EventLoopThread(loop=loop)
   loop_thread.start()
+  # the loop must be running in its thread before it's used from other threads, (e.g. sync's
+  #  run_coroutine_threadsafe) and asyncio only marks it as running (loop._thread_id) once it is,
+  #  which can take a while when the thread is slow to start (e.g. under emulation)
+  loop_thread.running.wait()
+  if not loop.is_running():
+    raise RuntimeError('The event loop failed to start')
   _loop_close = loop.close
   def loop_close(*args, **kwargs):
     global _LOOP
@@ -92,7 +103,6 @@ def new_event_loop():
     _LOOP = None
     return _loop_close(*args, **kwargs)
   setattr(loop, 'close', loop_close)
-  setattr(loop, '_thread_id', loop_thread.ident)
   _LOOP = loop
   return _LOOP
 

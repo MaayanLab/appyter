@@ -64,6 +64,29 @@ async def ensure_async_generator(generator):
     except StopAsyncIteration:
       break
 
+async def finish_despite_cancellation(coro, timeout=30):
+  ''' Run `coro` to completion (up to `timeout` seconds) even if we're cancelled (again) meanwhile,
+  e.g. to record the outcome of something which was cancelled. The cancellation is re-raised after.
+  '''
+  task = asyncio.ensure_future(coro)
+  cancelled = False
+  deadline = asyncio.get_running_loop().time() + timeout
+  while not task.done():
+    remaining = deadline - asyncio.get_running_loop().time()
+    if remaining <= 0:
+      task.cancel()
+      break
+    try:
+      await asyncio.wait_for(asyncio.shield(task), remaining)
+    except asyncio.CancelledError:
+      if task.done(): break
+      cancelled = True
+    except asyncio.TimeoutError:
+      task.cancel()
+      break
+  if cancelled: raise asyncio.CancelledError()
+  return task.result() if task.done() and not task.cancelled() else None
+
 def ensure_sync_coro(coro):
   loop = get_event_loop()
   assert loop._thread_id != threading.current_thread().ident, "Can't run sync coro in async thread!"

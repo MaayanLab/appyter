@@ -31,8 +31,11 @@ class AsyncClient(
 
   async def __aexit__(self, *args):
     await super().__aexit__(*args)
-    try: await self.eio.http.close()
-    except: logger.warn(traceback.format_exc())
+    try:
+      # the http session only exists if a connection was made over http
+      if self.eio.http is not None:
+        await self.eio.http.close()
+    except: logger.warning(traceback.format_exc())
 
   async def connect(self, *args, headers={}, **kwargs):
     return await super().connect(

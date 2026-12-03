@@ -2,11 +2,30 @@ import click
 import yaml
 from appyter import __version__
 import logging.config as loggingConf
-from click_default_group import DefaultGroup
-from appyter.ext.click import click_option_setenv
+from appyter.ext.click import click_option_setenv, LazyDefaultGroup
 from appyter.ext.dict import dict_merge
 
-@click.group(cls=DefaultGroup, default='flask-app')
+# command => the module which registers it, these are only imported when necessary
+#  (many have heavy dependencies, e.g. nbexecute's jupyter kernel client)
+LAZY_COMMANDS = {
+  'commandify': 'appyter.helpers.commandify',
+  'describe-field': 'appyter.context',
+  'dockerize': 'appyter.helpers.dockerize',
+  'fetch-and-serve': 'appyter.helpers.fetch_and_serve',
+  'flask-app': 'appyter.render.flask_app',
+  'init': 'appyter.helpers.init',
+  'list-extras': 'appyter.extras',
+  'list-fields': 'appyter.context',
+  'list-profiles': 'appyter.profiles',
+  'nbclean': 'appyter.helpers.nbclean',
+  'nbconstruct': 'appyter.render.nbconstruct',
+  'nbexecute': 'appyter.render.nbexecute',
+  'nbinspect': 'appyter.render.nbinspect.cli',
+  'orchestration': 'appyter.orchestration.cli',
+  'serve': 'appyter.helpers.serve',
+}
+
+@click.group(cls=LazyDefaultGroup, default='flask-app', lazy_commands=LAZY_COMMANDS)
 @click.version_option(
   prog_name='appyter',
   version=__version__,

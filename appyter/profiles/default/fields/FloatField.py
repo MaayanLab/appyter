@@ -26,8 +26,13 @@ class FloatField(Field):
     if self.raw_value is None:
       return not self.args.get('required')
     else:
-      # Raw value would fail otherwise
-      return True
+      import math
+      # nan/inf aren't valid python literals (they'd be rendered as names)
+      return math.isfinite(self.raw_value) and (
+        self.args.get('min') is None or self.raw_value >= self.args['min']
+      ) and (
+        self.args.get('max') is None or self.raw_value <= self.args['max']
+      )
 
   def to_jsonschema(self):
     return dict(super().to_jsonschema(), type='numeric')

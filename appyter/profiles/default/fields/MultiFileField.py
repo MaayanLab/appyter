@@ -1,6 +1,6 @@
 import re
 from appyter.ext.itertools import ensure_list
-from appyter.ext.re import re_full
+from appyter.ext.re import re_fullmatch
 from appyter.fields import Field, FieldConstraintException
 from appyter.profiles.default.fields.FileField import FileField
 from appyter.render.flask_app.upload import upload_from_request
@@ -39,7 +39,8 @@ class MultiFileField(FileField):
       data_paths = upload_from_request(req, self.args['name'], multiple=True)
     # fallback to default (URI in request)
     if data_paths is None:
-      data_paths = [s for f in ensure_list(Field.prepare(self, req)[self.args['name']]) for s in f.splitlines()]
+      # an empty field may be None (e.g. null in json given to nbconstruct)
+      data_paths = [s for f in ensure_list(Field.prepare(self, req)[self.args['name']]) if f for s in f.splitlines()]
     # convert strings into uris
     data_paths = [self.prepare_uri(data_path) for data_path in data_paths]
     data = {self.args['name']: [str(data_path) for data_path in data_paths]}
@@ -52,12 +53,11 @@ class MultiFileField(FileField):
     if not self.raw_value:
       return not self.args.get('required')
     else:
-      expr = re.compile(re_full(self.args['constraint']))
       for uri in self.uris:
         if self._env.globals['_config']['SAFE_MODE']:
-          if uri.scheme not in {'drs', 's3', 'gs', 'ftp', 'http', 'https', 'storage', 'user'}:
+          if uri.scheme not in self.args['valid_schemes']:
             return False
-        if not expr.match(uri.fragment_path):
+        if not re_fullmatch(self.args['constraint'], uri.fragment_path):
           return False
       return True
 

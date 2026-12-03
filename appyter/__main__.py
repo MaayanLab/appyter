@@ -5,11 +5,7 @@ def main():
   os.environ['PYTHONUTF8'] = '1'
   from dotenv import load_dotenv
   load_dotenv()
-  # load everything permitting injection to cli
-  from pathlib import Path
-  from appyter.ext.importlib import importdir
-  importdir(Path(__file__).parent, __package__, globals())
-  # grab cli
+  # commands are loaded lazily (see appyter.cli)
   from appyter.cli import cli
   cli()
 

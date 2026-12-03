@@ -39,7 +39,7 @@ class IntField(Field):
       ) and (
         self.args['max'] is None or self.raw_value <= self.args['max']
       ) and (
-        self.args['step'] is None or (self.raw_value - self.args.get('min', 0)) % self.args['step'] == 0
+        self.args['step'] is None or (self.raw_value - (self.args.get('min') or 0)) % self.args['step'] == 0
       )
 
   def to_jsonschema(self):

@@ -115,6 +115,13 @@ class VariableField(Field):
   #
   @property
   def value(self):
+    if not (self.args['min'] <= len(self.raw_value) <= self.args['max']):
+      from appyter.fields import FieldConstraintException
+      raise FieldConstraintException(
+        field=self.field,
+        field_name=self.args['name'],
+        value=self.raw_value,
+      )
     return [
       self._env.globals[self.args['field']['field']](
         name=self.args['field']['args']['name'],

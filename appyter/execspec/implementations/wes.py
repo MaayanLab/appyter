@@ -110,7 +110,8 @@ class WESExecutor(AbstractExecutor):
     yield dict(type='status', data=f"Preparing WES parameters...")
     wes_job = await async_try_n_times(3, self._prepare, job)
     yield dict(type='status', data=f"Dispatching WES execution...")
-    logger.info(f"{wes_job=}")
+    # (not the parameters themselves, they include the storage which may have credentials)
+    logger.info(f"Dispatching WES execution of {job.get('id')}")
     run_id = await async_try_n_times(3, self._submit, wes_job)
     yield dict(type='status', data=f"Dispatched successfully, your execution will begin soon..")
     async for state in self._watch_state(run_id):

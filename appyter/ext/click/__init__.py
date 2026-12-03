@@ -40,3 +40,30 @@ def click_argument_setenv(var, envvar=None, **kwargs):
       return func(**kwargs)
     return wrapper
   return decorator
+
+from click_default_group import DefaultGroup
+
+class LazyDefaultGroup(DefaultGroup):
+  ''' A DefaultGroup whose commands are registered (e.g. with `@group.command`) by modules
+  which are only imported once that command is needed.
+
+  lazy_commands: { command_name: module_which_registers_it }
+  '''
+  def __init__(self, *args, lazy_commands=None, **kwargs):
+    super().__init__(*args, **kwargs)
+    self.lazy_commands = dict(lazy_commands or {})
+
+  def _load(self, cmd_name):
+    if cmd_name not in self.commands and cmd_name in self.lazy_commands:
+      import importlib
+      importlib.import_module(self.lazy_commands[cmd_name])
+
+  def list_commands(self, ctx):
+    return sorted(set(self.commands) | set(self.lazy_commands))
+
+  def get_command(self, ctx, cmd_name):
+    self._load(cmd_name)
+    if cmd_name not in self.commands:
+      # we'll fall back to the default command
+      self._load(self.default_cmd_name)
+    return super().get_command(ctx, cmd_name)

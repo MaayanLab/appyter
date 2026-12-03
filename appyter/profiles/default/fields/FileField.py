@@ -3,7 +3,7 @@ from appyter.fields import Field, FieldConstraintException
 from appyter.render.flask_app.upload import upload_from_request
 from appyter.ext.flask import secure_filepath
 from appyter.ext.urllib import URI
-from appyter.ext.re import re_full
+from appyter.ext.re import re_full, re_fullmatch
 
 class FileField(Field):
   r'''
@@ -47,9 +47,7 @@ class FileField(Field):
     else:
       return None
 
-  def prepare_uri(self, raw_value):
-    ''' The fully resolved URI for this file
-    '''
+  def _prepare_uri(self, raw_value):
     if raw_value is None: return None
     uri_parsed = URI(raw_value)
     if uri_parsed.scheme is None:
@@ -65,6 +63,31 @@ class FileField(Field):
         uri_parsed = uri_parsed.with_scheme('file').with_fragment_path(raw_value)
     if uri_parsed.fragment_path is None:
       uri_parsed = uri_parsed.with_fragment_path(uri_parsed.name)
+    return uri_parsed
+
+  def _trusted_uris(self):
+    ''' The uris provided by the appyter's author (the default & examples)
+    '''
+    trusted = []
+    for t in [self.args.get('default'), *(self.args.get('examples') or {}).values()]:
+      if isinstance(t, (list, tuple)): trusted += [v for v in t if isinstance(v, str)]
+      elif isinstance(t, str): trusted += t.splitlines()
+    return {str(self._prepare_uri(t)) for t in trusted if t.strip()}
+
+  def prepare_uri(self, raw_value):
+    ''' The fully resolved URI for this file
+    '''
+    uri_parsed = self._prepare_uri(raw_value)
+    if uri_parsed is None: return None
+    if self._env.globals['_config']['SAFE_MODE']:
+      # the fragment is the file's name in the execution's directory, it can't go elsewhere
+      #  (e.g. `#/etc/passwd`, `#../x`, an AssertionError is raised for those)
+      if uri_parsed.fragment_path:
+        uri_parsed = uri_parsed.with_fragment_path(secure_filepath(uri_parsed.fragment_path))
+      # fragment query strings are fsspec options (e.g. headers, endpoint_url, credentials),
+      #  only the appyter's author may provide those
+      if uri_parsed.fragment_query_string is not None and str(uri_parsed) not in self._trusted_uris():
+        uri_parsed = uri_parsed.with_fragment_query_string(None)
     return uri_parsed
 
   @property
@@ -93,7 +116,7 @@ class FileField(Field):
       if self._env.globals['_config']['SAFE_MODE']:
         if self.uri.scheme not in self.args['valid_schemes']:
           return False
-      return re.match(re_full(self.args['constraint']), self.uri.fragment_path)
+      return re_fullmatch(self.args['constraint'], self.uri.fragment_path)
 
   @property
   def value(self):

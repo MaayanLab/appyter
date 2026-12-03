@@ -227,3 +227,30 @@ def test_async_sync_async_ctx():
       await asyncio.sleep(0.1)
       logger.debug("exited")
   helpers.ensure_sync(_test())
+
+def test_finish_despite_cancellation():
+  ''' The coroutine completes even when the task waiting on it is cancelled (twice), and the
+  cancellation is still raised after
+  '''
+  import asyncio
+  from appyter.ext.asyncio.helpers import finish_despite_cancellation
+  async def main():
+    done = []
+    async def report():
+      await asyncio.sleep(0.2)
+      done.append(True)
+    async def worker():
+      try:
+        await asyncio.sleep(60)
+      except asyncio.CancelledError:
+        await finish_despite_cancellation(report())
+        raise
+    task = asyncio.create_task(worker())
+    await asyncio.sleep(0.05); task.cancel()
+    await asyncio.sleep(0.05); task.cancel() # cancelled again while reporting
+    try:
+      await task
+    except asyncio.CancelledError:
+      pass
+    return done, task.cancelled()
+  assert asyncio.new_event_loop().run_until_complete(main()) == ([True], True)

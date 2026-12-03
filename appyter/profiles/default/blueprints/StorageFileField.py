@@ -15,6 +15,23 @@ def StorageFileField(flask_app, url_prefix=None):
 
     blueprint = Blueprint('StorageFileField', __name__)
 
+    def storage_fs(path):
+      ''' Only the storages of the appyter's file fields can be browsed (chrooted to them), with
+      their own options, otherwise anyone could list any url or local directory from the server
+      '''
+      import re
+      from appyter.render.flask_app.constants import get_deep_fields
+      # proxies may merge the slashes of `ls/s3://...` in the path: restore them
+      path = re.sub(r'^([a-zA-Z][a-zA-Z0-9+.-]*):/(?!/)', r'\1://', path)
+      for field in get_deep_fields():
+        storage = field.args.get('storage')
+        if isinstance(storage, str) and storage and path.startswith(storage):
+          from appyter.ext.urllib import URI
+          subpath = [p for p in path[len(storage):].split('/') if p]
+          # (joining clamps `..`)
+          return url_to_chroot_fs(str(URI(storage).join(*subpath)) if subpath else storage), '/'
+      abort(404)
+
     @route_join_with_or_without_slash(blueprint, '', methods=['GET'])
     def index():
       abort(404)
@@ -22,9 +39,9 @@ def StorageFileField(flask_app, url_prefix=None):
     @route_join_with_or_without_slash(blueprint, 'ls', methods=['GET'])
     @route_join_with_or_without_slash(blueprint, 'ls', '<path:path>', methods=['GET'])
     def ls(path=''):
+      fs, fs_path = storage_fs(path)
       try:
-        fs = url_to_chroot_fs(path + '#?' + request.query_string.decode())
-        return jsonify(fs.ls('/'))
+        return jsonify(fs.ls(fs_path))
       except KeyboardInterrupt:
         raise
       except Exception:
@@ -34,9 +51,9 @@ def StorageFileField(flask_app, url_prefix=None):
     @route_join_with_or_without_slash(blueprint, 'info', methods=['GET'])
     @route_join_with_or_without_slash(blueprint, 'info', '<path:path>', methods=['GET'])
     def info(path=''):
+      fs, fs_path = storage_fs(path)
       try:
-        fs = url_to_chroot_fs(path + '#?' + request.query_string.decode())
-        return jsonify(fs.info('/'))
+        return jsonify(fs.info(fs_path))
       except KeyboardInterrupt:
         raise
       except Exception:

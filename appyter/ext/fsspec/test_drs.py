@@ -12,6 +12,9 @@ def event_loop_fixture():
   with with_event_loop():
     yield
 
+# objects whose access method (type, url) is given up-front
+ACCESS_URLS = {}
+
 @contextlib.asynccontextmanager
 async def _drs_serve(port=8888):
   import re
@@ -60,6 +63,18 @@ async def _drs_serve(port=8888):
         'created_time': dt.datetime.now().strftime('%Y-%m-%dT%H:%M:%SZ'),
         'size': 1,
       })
+    elif file_id in ACCESS_URLS:
+      return aiohttp.web.json_response({
+        'id': file_id,
+        'self_uri': f"{re.sub(r'^https?://', 'drs://', str(request.url.origin()))}/{file_id}",
+        'access_methods': [
+          {
+            'type': ACCESS_URLS[file_id][0],
+            'access_url': ACCESS_URLS[file_id][1],
+          },
+        ],
+        'size': 1,
+      })
     else:
       raise aiohttp.web.HTTPNotFound()
   @routes.get('/ga4gh/drs/v1/objects/{file_id}/access/{access_id}')
@@ -102,3 +117,29 @@ def test_drs():
     with fs as fs:
       with fs.open(fo, 'rb') as fr:
         assert_eq(fr.read(), b'A')
+
+def test_drs_access_url_schemes(tmp_path, monkeypatch):
+  ''' A DRS server (a third party) can't point us at local files, unless our storage is local
+  too (e.g. in development), nor at schemes we don't expect
+  '''
+  import appyter.ext.fsspec.drs as drs
+  (tmp_path / 'local.txt').write_text('B')
+  ACCESS_URLS.update({
+    'local': ('file', f"file://{tmp_path}/local.txt"),
+    # claiming to be something it isn't
+    'disguised': ('https', f"file://{tmp_path}/local.txt"),
+    'other': ('https', f"memory://{tmp_path}/local.txt"),
+  })
+  port = 8889
+  with drs_serve_ctx(port):
+    for local in (False, True):
+      monkeypatch.setattr(drs, '_storage_is_local', lambda: local)
+      for file_id, readable in (('local', local), ('disguised', local), ('other', False)):
+        fs, fo = url_to_fs_ex(f"drs://localhost:{port}/{file_id}", ssl_verify=False)
+        with fs as fs:
+          if readable:
+            with fs.open(fo, 'rb') as fr:
+              assert_eq(fr.read(), b'B')
+          else:
+            with pytest.raises(Exception):
+              fs.open(fo, 'rb').read()
