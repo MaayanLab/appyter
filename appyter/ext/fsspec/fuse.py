@@ -104,6 +104,25 @@ def _fuse_run(fs_json, fs_path, mount_dir):
       fsspec.fuse.run(fs, fs_path, mount_dir, ops_class=_fuser_class())
       logger.debug('teardown..')
 
+# how long to wait for a fuse mount to be ready: starting the process (python, the filesystem's
+#  imports & connection) can take several seconds on a busy node
+MOUNT_TIMEOUT = 120
+
+async def _wait_for(ready, proc, timeout, what):
+  ''' Wait for `ready()` while the fuse process is alive, failing as soon as it exits
+  '''
+  import asyncio
+  loop = asyncio.get_running_loop()
+  deadline = loop.time() + timeout
+  delay = 0.05
+  while not ready():
+    if not proc.is_alive():
+      raise RuntimeError(f"fuse process exited ({proc.exitcode}) before {what}")
+    if loop.time() > deadline:
+      raise TimeoutError(f"{what} took more than {timeout}s")
+    await asyncio.sleep(delay)
+    delay = min(delay * 2, 1)
+
 @contextlib.asynccontextmanager
 async def fs_mount(fs, fs_path='', mount_dir=None):
   import os
@@ -121,7 +140,7 @@ async def fs_mount(fs, fs_path='', mount_dir=None):
     )
     proc.start()
     try:
-      await async_try_n_times(3, ensure_async(lambda path: assert_true(path.is_mount())), mount_dir)
+      await _wait_for(mount_dir.is_mount, proc, MOUNT_TIMEOUT, f"mounting {mount_dir}")
       logger.debug(f"fs mount ready on {mount_dir}")
       yield mount_dir
     except Exception as e:
