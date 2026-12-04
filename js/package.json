@@ -48,8 +48,6 @@
     "markdown-it-anchor": "^9.2.0",
     "requirejs": "^2.3.7",
     "select2": "^4.0.13",
-    "socket.io-client": "^4.8.1",
-    "socketio-file-upload": "^0.7.3",
     "uuid": "^11.1.0"
   }
 }

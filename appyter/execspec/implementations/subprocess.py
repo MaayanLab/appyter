@@ -41,4 +41,5 @@ class SubprocessExecutor(AbstractExecutor):
         except asyncio.CancelledError: raise
         except Exception: logger.warning(traceback.format_exc())
     if msg != 0:
-      yield dict(type='error', data=f"Subprocess exited with error code")
+      from appyter.ext.events import FAILURE_MESSAGE
+      yield dict(type='error', data=f"The execution exited unexpectedly (exit code {msg}). {FAILURE_MESSAGE}")

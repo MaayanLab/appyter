@@ -51,6 +51,3 @@ class DispatchExecutor(AbstractExecutor):
       yield dict(type='status', data=f"Your execution was already submitted..")
     else:
       yield dict(type='status', data=f"Queued successfully, you are at position {queue_size}, your execution will begin when resources are available..")
-    # TODO: room drop hotfix until we have queue tracking
-    import asyncio
-    await asyncio.sleep(60)

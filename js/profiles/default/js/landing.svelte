@@ -4,7 +4,7 @@
   import hash from '@/lib/stores/url_hash_store'
   import Lazy from '@/components/Lazy.svelte'
   import Loader from '@/components/Loader.svelte'
-  import setup_chunking from '@/lib/socketio'
+  import follow from '@/lib/events'
   import pagehit from '@/extras/catalog-integration/pagehit'
   import toc from '@/extras/catalog-integration/toc'
   import auth_headers from '@/utils/auth_headers'
@@ -30,51 +30,52 @@
   let statusBg = 'primary'
   var current_code_cell
 
-  async function setup_async_exec(socket) {
-    socket.on('connect', async () => {
-      await tick()
-      status = `Connected to server, re-initializing...`
-      statusBg = 'warning'
-      await init()
-    })
-    socket.on('reconnect', async () => {
-      await tick()
-      status = `Reconnecting to server...`
-      statusBg = 'warning'
-    })
-    socket.on('disconnect', async (reason) => {
-      if (reason !== 'io client disconnect') {
-        await tick()
-        status = `Disconnected from server...`
-        statusBg = 'danger'
+  async function load_notebook() {
+    // https://developer.mozilla.org/en-US/docs/Web/API/Request/cache
+    // no-cache implies a check with the remote server no matter what, it still uses the cache if the resource hasn't changed
+    const req = await fetch(`${nbdownload}${window.location.search}`, {
+        cache: 'no-cache',
+        headers: await auth_headers($auth),
+      })
+    if (req.status === 404) {
+      throw new Error('Notebook not found')
+    }
+    const value = await req.json()
+    if (value.metadata.appyter === undefined) {
+      console.warn('Converting legacy metadata')
+      value.metadata.appyter = {
+        nbconstruct: {},
       }
-    })
-    socket.on('status', async (value) => {
-      await tick()
-      status = value
+      if (value.metadata.execution_info !== undefined) {
+        value.metadata.appyter.nbexecute = {
+          started: value.metadata.execution_info.started,
+          completed: value.metadata.execution_info.completed,
+        }
+      }
+    }
+    return value
+  }
+
+  let received_nb = false
+  async function on_event({ type, data }) {
+    await tick()
+    if (type === 'status') {
+      status = data
       statusBg = 'primary'
       if (status === 'Success') {
         current_code_cell = undefined
       }
-    })
-    socket.on('error', async (value) => {
-      await tick()
+    } else if (type === 'error') {
       current_code_cell = undefined
-      status = `Error: ${value}`
+      status = `Error: ${data}`
       statusBg = 'danger'
-    })
-    socket.on('nb', async (value) => {
-      await tick()
-      nb = {...value, cells: value.cells.map((cell, index) => ({ ...cell, index })) }
-    })
-    socket.on('progress', async (value) => {
-      await tick()
-      current_code_cell = value
-    })
-    socket.on('cell', async (value_index) => {
-      let value = value_index[0]
-      let cell_index = value_index[1]
-      await tick()
+    } else if (type === 'nb') {
+      received_nb = true
+      nb = {...data, cells: data.cells.map((cell, index) => ({ ...cell, index })) }
+    } else if (type === 'progress') {
+      current_code_cell = data
+    } else if (type === 'cell') {
+      const [value, cell_index] = data
       nb.cells[cell_index] = {...nb.cells[cell_index], ...value}
       if (window._config.EXTRAS.indexOf('ipywidgets') !== -1) {
         if ((value.metadata || {}).widgets !== undefined) {
@@ -88,57 +89,59 @@
           nb.metadata.widgets = nb.metadata.widgets
         }
       }
-    })
-    setup_chunking(socket)
+    } else if (type === 'end') {
+      current_code_cell = undefined
+      if ((data || {}).completed && !received_nb) {
+        // we joined after the execution's events were cleaned up, the results are in the notebook
+        const value = await load_notebook()
+        nb = {...value, cells: value.cells.map((cell, index) => ({ ...cell, index })) }
+        if (statusBg !== 'danger') status = undefined
+      }
+    }
   }
 
-  let connect_init = false
+  let stop_following
   async function connect(execute) {
-    const { default: socket } = await import('@/lib/socket')
-    if (!connect_init) {
-      connect_init = true
-      // ensure we're connected
-      await new Promise((resolve, reject) => {
-        if (socket.connected) resolve()
-        else socket.on('connect', resolve)
+    const params = $hash.server.params
+    if (execute) {
+      const res = await fetch(`${window._config.PREFIX}/execute/${instance_id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(await auth_headers($auth)),
+        },
+        body: JSON.stringify({
+          _storage: params.storage,
+          _executor: params.executor,
+        }),
       })
-      await setup_async_exec(socket)
+      if (!res.ok) throw new Error(`Failed to submit the execution (${res.status} ${res.statusText})`)
     }
-    const evt = execute ? 'submit' : 'join'
-    socket.emit(evt, {
-      _id: instance_id,
-      _auth: $auth.keycloak.token,
-      _storage: $hash.server.params.storage,
-      _executor: $hash.server.params.executor,
-    })
+    if (stop_following) stop_following()
+    stop_following = follow(
+      `${window._config.PREFIX}/events/${instance_id}${params.storage ? `?_storage=${encodeURIComponent(params.storage)}` : ''}`,
+      {
+        headers: () => auth_headers($auth),
+        onMessage: on_event,
+        onState: async (state) => {
+          await tick()
+          if (state === 'reconnecting') {
+            status = 'Disconnected from server, reconnecting...'
+            statusBg = 'danger'
+          } else if (state === 'connected' && statusBg === 'danger' && status.startsWith('Disconnected')) {
+            status = 'Reconnected to server...'
+            statusBg = 'warning'
+          }
+        },
+      },
+    )
   }
 
   async function init() {
     let pagehit_type = 'view'
     try {
       // Load notebook
-      // https://developer.mozilla.org/en-US/docs/Web/API/Request/cache
-      // no-cache implies a check with the remote server no matter what, it still uses the cache if the resource hasn't changed
-      const req = await fetch(`${nbdownload}${window.location.search}`, {
-          cache: 'no-cache',
-          headers: await auth_headers($auth),
-        })
-      if (req.status === 404) {
-        throw new Error('Notebook not found')
-      }
-      const value = await req.json()
-      if (value.metadata.appyter === undefined) {
-        console.warn('Converting legacy metadata')
-        value.metadata.appyter = {
-          nbconstruct: {},
-        }
-        if (value.metadata.execution_info !== undefined) {
-          value.metadata.appyter.nbexecute = {
-            started: value.metadata.execution_info.started,
-            completed: value.metadata.execution_info.completed,
-          }
-        }
-      }
+      const value = await load_notebook()
       if (nb === undefined) {
         nb = {...value, cells: value.cells.map((cell, index) => ({ ...cell, index })) }
       }
@@ -149,8 +152,9 @@
         pagehit_type = 'execute'
       } else {
         if (value.metadata.appyter.nbexecute.completed === undefined) {
-          // Notebook started but hasn't completed
-          await connect(false)
+          // Notebook started but hasn't completed: the server joins us to the execution,
+          //  or resubmits it if it failed (e.g. the process running it died)
+          await connect(true)
           await tick()
           status = 'Notebook is currently executing, joining session...'
           statusBg = 'primary'

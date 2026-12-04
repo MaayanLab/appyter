@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from fsspec.core import url_to_fs
 from flask import request, jsonify, abort
-from appyter.ext.asyncio.helpers import ensure_async, ensure_sync
+from appyter.ext.asyncio.helpers import ensure_sync
 
 from appyter.ext.fsspec.core import url_to_chroot_fs
 from appyter.ext.urllib import URI
@@ -15,7 +15,6 @@ from appyter.render.flask_app.constants import get_input_fs
 logger = logging.getLogger(__name__)
 
 from appyter.render.flask_app.core import core
-from appyter.render.flask_app.socketio import socketio, on_disconnect
 from appyter.render.flask_app.prepare import prepare_storage, prepare_request
 from appyter.ext.flask import secure_filepath, route_join_with_or_without_slash
 from appyter.ext.hashlib import sha1sum_io
@@ -93,109 +92,69 @@ def check(path):
   else:
     abort(404)
 
-# uploads a client may have in progress at once (each one is an open file)
-MAX_CONCURRENT_UPLOADS = 16
-
 def max_upload_size():
-  ''' The maximum size of a file uploaded over socket.io (APPYTER_MAX_UPLOAD_SIZE bytes, no limit by default)
+  ''' The maximum size of an uploaded file (APPYTER_MAX_UPLOAD_SIZE bytes), by default no limit
+  (other than the proxy's, e.g. nginx's client_max_body_size)
   '''
   import os
   size = os.environ.get('APPYTER_MAX_UPLOAD_SIZE')
   return int(size) if size else None
 
-# upload from client
-@socketio.on("siofu_start")
-async def siofu_start(sid, data):
+# upload from client, the request body is the file's content
+#  POST {PREFIX}/upload?filename=...
+async def upload(request):
+  import asyncio
+  import hashlib
+  from aiohttp import web
+  from appyter.render.flask_app.execution import request_data
   try:
-    assert isinstance(data, dict) and isinstance(data.get('id'), int), 'Invalid upload'
-    filename = secure_filepath(data.get('name'))
-    async with socketio.session(sid) as sess:
-      if 'file_%d' % (data['id']) in sess:
-        sess.pop('file_%d' % (data['id']))['fh'].close()
-      assert len([k for k in sess if k.startswith('file_')]) < MAX_CONCURRENT_UPLOADS, 'Too many uploads in progress'
-      # an anonymous temporary file on disk: it's removed as soon as it's closed
-      #  (or garbage collected, e.g. when the client disconnects mid-upload)
-      sess['file_%d' % (data.get('id'))] = dict(
-        data,
-        name=filename,
-        bytesLoaded=0,
-        fh=tempfile.TemporaryFile(),
-      )
-    await socketio.emit(
-      'siofu_ready',
-      {
-        'id': data.get('id'),
-        'name': None,
-      },
-      to=sid,
-    )
-  except Exception as e:
-    logger.error(traceback.format_exc())
-    await socketio.emit('siofu_error', str(e), to=sid)
-
-@socketio.on("siofu_progress")
-async def siofu_progress(sid, evt):
-  async with socketio.session(sid) as sess:
-    fid = 'file_%d' % (evt['id'])
-    file = sess[fid]
-    if not isinstance(evt.get('content'), bytes): return
-    file['bytesLoaded'] += len(evt['content'])
-    limit = max_upload_size()
-    if limit is not None and file['bytesLoaded'] > limit:
-      sess.pop(fid)['fh'].close()
-      await socketio.emit('siofu_error', f"The file is too large (the limit is {limit} bytes)", to=sid)
-      return
-    file['fh'].write(evt['content'])
-  logger.debug(f"progress: {evt['id']} {file['bytesLoaded']}")
-  await socketio.emit("siofu_chunk", dict(
-    id=evt['id'],
-  ), to=sid)
-
-@socketio.on("siofu_done")
-async def siofu_done(sid, evt):
-  async with socketio.session(sid) as sess:
-    fid = 'file_%d' % (evt['id'])
-    file = sess[fid]
-    input_fs = get_input_fs()
-    try:
-      file_uri = await ensure_async(organize_file_io)(input_fs, file['fh'], file['name'])
-    finally:
-      file['fh'].close()
-    #
-    if 'catalog-integration' in sess['config']['EXTRAS']:
-      # if you upload a file in a request, it should get registered
-      try:
-        from appyter.extras.catalog_integration.uploads import FileInfo, add_file
-        file_uri_parsed = URI(file_uri)
-        await add_file(
-          FileInfo(
-            file=str(file_uri_parsed.with_fragment(None)),
-            filename=file_uri_parsed.fragment,
-            metadata=dict(
-              size=file['size'],
-            ),
-          ),
-          auth=file.get('meta', {}).get('auth'),
-          config=sess['config'],
-        )
-      except:
-        logger.warning(traceback.format_exc())
-    #
-    del sess[fid]
+    filename = secure_filepath(request.query.get('filename', ''))
+  except AssertionError:
+    filename = None
+  if not filename: raise web.HTTPBadRequest(reason='a valid filename is required')
+  # (the body is the file, whatever its content type)
+  data = await request_data(request, body=False)
+  limit = max_upload_size()
+  if limit is not None and request.content_length is not None and request.content_length > limit:
+    raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=request.content_length)
+  sha1 = hashlib.sha1()
+  size = 0
+  # an anonymous temporary file on disk: it's removed as soon as it's closed
+  with tempfile.TemporaryFile() as tmp:
+    async for chunk in request.content.iter_chunked(1<<16):
+      size += len(chunk)
+      if limit is not None and size > limit:
+        raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=size)
+      sha1.update(chunk)
+      tmp.write(chunk)
+    content_hash = sha1.hexdigest()
+    def store():
+      input_fs = get_input_fs()
+      if not input_fs.exists(content_hash):
+        tmp.seek(0)
+        with input_fs.open(content_hash, 'wb') as fw:
+          shutil.copyfileobj(tmp, fw)
+    await asyncio.to_thread(store)
+  file_uri = f"storage://input/{content_hash}#{filename}"
   #
-  await socketio.emit('siofu_complete', dict(
-    id=evt['id'],
-    detail=dict(full_filename=file_uri)
-  ), to=sid)
+  if 'catalog-integration' in data['_config']['EXTRAS']:
+    # if you upload a file in a request, it should get registered
+    try:
+      from appyter.extras.catalog_integration.uploads import FileInfo, add_file
+      await add_file(
+        FileInfo(file=f"storage://input/{content_hash}", filename=filename, metadata=dict(size=size)),
+        auth=data.get('_auth'),
+        config=data['_config'],
+      )
+    except:
+      logger.warning(traceback.format_exc())
+  #
+  return web.json_response(dict(full_filename=file_uri))
 
-@on_disconnect
-async def siofu_cleanup(sid):
-  ''' Close temporary files of incomplete uploads when the client goes away
-  '''
-  async with socketio.session(sid) as sess:
-    for fid in [k for k in sess if k.startswith('file_')]:
-      try: sess.pop(fid)['fh'].close()
-      except Exception: logger.warning(traceback.format_exc())
+def register(app, prefix):
+  from appyter.ext.urllib import join_slash
+  app.router.add_post(join_slash(prefix, 'upload'), upload)
+  app.router.add_put(join_slash(prefix, 'upload'), upload)
 
 # upload from client with POST
 def upload_from_request(req, fname, multiple=False):

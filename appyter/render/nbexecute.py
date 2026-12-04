@@ -89,8 +89,10 @@ def nbexecute_sync(ipynb='', emit=json_emitter_factory(sys.stdout), cwd='', subs
   #
   if 'completed' in nb.metadata['appyter']['nbexecute']:
     emit_sync({ 'type': 'error', 'data': f"Execution already completed at {nb.metadata['appyter']['nbexecute']['completed']}" })
+    emit_sync({ 'type': 'end', 'data': { 'completed': True } })
     return
   elif 'started' in nb.metadata['appyter']['nbexecute']:
+    # another execution is (or was) running, we don't end its event stream
     emit_sync({ 'type': 'error', 'data': f"Execution already started at {nb.metadata['appyter']['nbexecute']['started']}" })
     return
   #
@@ -138,12 +140,14 @@ def nbexecute_sync(ipynb='', emit=json_emitter_factory(sys.stdout), cwd='', subs
     if not exc and state['status'] == 'Saving...':
       state['status'] = 'Success'
       emit_sync({ 'type': 'status', 'data': state['status'] })
+    emit_sync({ 'type': 'end', 'data': { 'completed': True } })
   except Exception:
     logger.error(traceback.format_exc())
     if state['status'] not in {'Saving...', 'Success'}:
       emit_sync({ 'type': 'error', 'data': f"Error occured while executing" })
     else:
       emit_sync({ 'type': 'error', 'data': f"Error occured while finalizing" })
+    emit_sync({ 'type': 'end', 'data': { 'completed': False } })
     raise
   finally:
     logger.info('complete')
@@ -208,7 +212,7 @@ async def nbexecute_async_inner(nb, mnt, emit=None, subscribe=None):
 nbexecute_async = ensure_async(nbexecute_sync)
 
 @cli.command(help='Execute a jupyter notebook on the command line asynchronously')
-@click.option('-s', type=str, metavar='URI', default='file:///dev/stdout', help='Status stream')
+@click.option('-s', type=str, metavar='URI', default='file:///dev/stdout', help='Status stream (file://... for json lines, storage://events/{id}/ for an event log)')
 @click.option('-w', type=str, metavar='DIR', default='storage://', help='Working directory')
 @click_option_setenv('--data-dir', envvar='APPYTER_DATA_DIR', default=None, help='The directory that storage:// uris correspond to')
 @click_option_setenv('--fuse', envvar='APPYTER_FUSE', default=False, help='Use fuse for execution')
@@ -222,8 +226,9 @@ def nbexecute(ipynb, s=None, w=None, fuse=False, data_dir=None):
     data_dir = str(p.parent)
     ipynb = p.name
   with with_event_loop():
-    with ensure_sync(url_to_emitter(s)) as emitter:
-      with ensure_sync(ensure_storage(data_dir)):
+    # storage first: the emitter may write to it (`-s storage://events/...`)
+    with ensure_sync(ensure_storage(data_dir)):
+      with ensure_sync(url_to_emitter(s)) as emitter:
         ensure_sync(nbexecute_async(
           ipynb=ipynb,
           emit=emitter,

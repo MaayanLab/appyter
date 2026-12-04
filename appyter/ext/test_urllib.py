@@ -21,15 +21,6 @@ def test_uri_root_without_fragment():
   assert_eq(str(URI('http://o:5000#?a=1').with_fragment(None)), 'http://o:5000')
   assert_eq(str(URI('http://o:5000/#?a=1').with_fragment(None)), 'http://o:5000/')
 
-def test_executor_callback_url():
-  from appyter.render.flask_app.execution import executor_callback_url
-  url = 'https://appyters.example.com/MyAppyter/socket.io/'
-  assert_eq(executor_callback_url(url), url)
-  assert_eq(
-    executor_callback_url(url, 'http://appyter-myappyter.ns.svc:5000'),
-    'http://appyter-myappyter.ns.svc:5000/MyAppyter/socket.io/',
-  )
-
 def test_uri_join_escapes_query_and_fragment():
   ''' a joined part can't introduce a query string or fragment (e.g. fsspec options) '''
   base = URI('s3://bucket/root/#?anon=true')

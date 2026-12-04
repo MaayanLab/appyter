@@ -9,7 +9,7 @@ def make_executor(monkeypatch, uri):
 
 JOB = dict(
   id='0b8a3c5e-0000-4000-8000-000000000000',
-  url='http://appyter-x.ns.svc:5000/X/socket.io/0b8a3c5e',
+  url='storage://events/0b8a3c5e/',
   cwd='output/abc',
   ipynb='x.ipynb',
   storage='s3://bucket/#?key=k&secret=s',
