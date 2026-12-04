@@ -12,7 +12,6 @@ Subpackages
    appyter.ext.fsspec
    appyter.ext.nbclient
    appyter.ext.pathlib
-   appyter.ext.socketio
    appyter.ext.watchfiles
 
 Submodules
@@ -62,6 +61,14 @@ appyter.ext.emitter module
 --------------------------
 
 .. automodule:: appyter.ext.emitter
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.events module
+-------------------------
+
+.. automodule:: appyter.ext.events
    :members:
    :undoc-members:
    :show-inheritance:
@@ -166,6 +173,14 @@ appyter.ext.tempfile module
 ---------------------------
 
 .. automodule:: appyter.ext.tempfile
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+appyter.ext.test\_events module
+-------------------------------
+
+.. automodule:: appyter.ext.test_events
    :members:
    :undoc-members:
    :show-inheritance:

@@ -35,117 +35,248 @@
           <div class="body" role="main">
             
   <h1>Source code for appyter.render.flask_app.execution</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span></span><span class="sd">''' Executing notebooks &amp; following their progress</span>
+
+<span class="sd">POST {PREFIX}/execute/{instance_id}  start executing an instance (if it isn't already)</span>
+<span class="sd">GET  {PREFIX}/events/{instance_id}   follow an execution (text/event-stream)</span>
+
+<span class="sd">Executions report progress to an event log in storage (see `appyter.ext.events`) rather</span>
+<span class="sd"> than to this process, so all that's kept in memory here is the set of executions this</span>
+<span class="sd"> process is currently submitting.</span>
+<span class="sd">'''</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.prepare</span><span class="w"> </span><span class="kn">import</span> <span class="n">_prepare_data</span><span class="p">,</span> <span class="n">_prepare_request</span><span class="p">,</span> <span class="n">_prepare_results</span><span class="p">,</span> <span class="n">_prepare_storage</span><span class="p">,</span> <span class="n">_prepare_executor</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span><span class="p">,</span> <span class="n">forward_token</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.room_manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">enter_room</span><span class="p">,</span> <span class="n">find_room</span><span class="p">,</span> <span class="n">room_lock</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">events_url</span><span class="p">,</span> <span class="n">events_fs</span><span class="p">,</span> <span class="n">clear_events</span><span class="p">,</span> <span class="n">read_events</span><span class="p">,</span> <span class="n">relay</span><span class="p">,</span> <span class="n">execution_log_state</span><span class="p">,</span> <span class="n">write_events</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.emitter</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_emitter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">sanitize_sha1sum</span><span class="p">,</span> <span class="n">generate_uuid</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_url</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.prepare</span><span class="w"> </span><span class="kn">import</span> <span class="n">_prepare_storage</span><span class="p">,</span> <span class="n">_prepare_executor</span>
 
-<div class="viewcode-block" id="executor_callback_url">
-<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.executor_callback_url">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">executor_callback_url</span><span class="p">(</span><span class="n">request_url</span><span class="p">,</span> <span class="n">internal_url</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">  </span><span class="sd">''' Executions report back to the appyter over socket.io at the url they were submitted from,</span>
-<span class="sd">  when configured (e.g. in kubernetes), we use the appyter's internal url instead of the public one</span>
+<span class="c1"># instance_id =&gt; the task submitting/relaying its execution</span>
+<span class="n">_executions</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="c1"># the event streams this process is serving (each one polls storage)</span>
+<span class="n">_streams</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+<span class="n">MAX_EVENT_STREAMS</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'APPYTER_MAX_EVENT_STREAMS'</span><span class="p">,</span> <span class="mi">1000</span><span class="p">))</span>
+
+<div class="viewcode-block" id="request_data">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.request_data">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">request_data</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The request's session variables (see `prepare._prepare_request`), from the</span>
+<span class="sd">  json body (unless `body` is False, e.g. it's something else), the query string or the</span>
+<span class="sd">  Authorization header</span>
 <span class="sd">  '''</span>
-  <span class="k">if</span> <span class="ow">not</span> <span class="n">internal_url</span><span class="p">:</span> <span class="k">return</span> <span class="n">request_url</span>
-  <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
-  <span class="n">request</span><span class="p">,</span> <span class="n">internal</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="n">request_url</span><span class="p">),</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="n">internal_url</span><span class="p">)</span>
-  <span class="k">return</span> <span class="n">request</span><span class="o">.</span><span class="n">_replace</span><span class="p">(</span><span class="n">scheme</span><span class="o">=</span><span class="n">internal</span><span class="o">.</span><span class="n">scheme</span><span class="p">,</span> <span class="n">netloc</span><span class="o">=</span><span class="n">internal</span><span class="o">.</span><span class="n">netloc</span><span class="p">)</span><span class="o">.</span><span class="n">geturl</span><span class="p">()</span></div>
+  <span class="n">json_body</span> <span class="o">=</span> <span class="p">{}</span>
+  <span class="k">if</span> <span class="n">body</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">can_read_body</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">content_type</span> <span class="o">==</span> <span class="s1">'application/json'</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span> <span class="n">json_body</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span> <span class="n">json_body</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">json_body</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span> <span class="n">json_body</span> <span class="o">=</span> <span class="p">{}</span>
+  <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_config</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">])</span>
+  <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'_auth'</span><span class="p">,</span> <span class="s1">'_storage'</span><span class="p">,</span> <span class="s1">'_executor'</span><span class="p">):</span>
+    <span class="n">v</span> <span class="o">=</span> <span class="n">json_body</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">or</span> <span class="n">request</span><span class="o">.</span><span class="n">query</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">v</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span> <span class="n">data</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_storage'</span><span class="p">)</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">query</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'storage'</span><span class="p">):</span>
+    <span class="n">data</span><span class="p">[</span><span class="s1">'_storage'</span><span class="p">]</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">query</span><span class="p">[</span><span class="s1">'storage'</span><span class="p">]</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_auth'</span><span class="p">):</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^Bearer (.+)$'</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'Authorization'</span><span class="p">,</span> <span class="s1">''</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">m</span><span class="p">:</span> <span class="n">data</span><span class="p">[</span><span class="s1">'_auth'</span><span class="p">]</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+  <span class="k">return</span> <span class="n">data</span></div>
 
 
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_instance_exists</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">):</span>
-  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_instance_id</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+  <span class="n">instance_id</span> <span class="o">=</span> <span class="n">sanitize_sha1sum</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">match_info</span><span class="p">[</span><span class="s1">'instance_id'</span><span class="p">])</span>
+  <span class="k">if</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">()</span>
+  <span class="k">return</span> <span class="n">instance_id</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_execution_state</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' One of missing, pending, started or completed</span>
+<span class="sd">  '''</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
-  <span class="n">storage</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_prepare_storage</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-  <span class="k">def</span><span class="w"> </span><span class="nf">exists</span><span class="p">():</span>
-    <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'output'</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)))</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
-      <span class="k">return</span> <span class="n">fs</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'IPYNB'</span><span class="p">]))</span>
-  <span class="k">return</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">exists</span><span class="p">)</span>
-
-<span class="c1"># construct/join a notebook</span>
-<div class="viewcode-block" id="submit">
-<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.submit">[docs]</a>
-<span class="nd">@socketio</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s1">'submit'</span><span class="p">)</span>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
-  <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="o">.</span><span class="n">session</span><span class="p">(</span><span class="n">sid</span><span class="p">)</span> <span class="k">as</span> <span class="n">sess</span><span class="p">:</span>
-    <span class="n">config</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span>
-    <span class="n">request_url</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'request_url'</span><span class="p">]</span>
-    <span class="n">executor</span> <span class="o">=</span> <span class="n">sess</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">]</span>
-  <span class="c1">#</span>
-  <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">==</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_id</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
-  <span class="k">elif</span> <span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">dict</span><span class="p">:</span>
-    <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s1">'Unrecognized data type'</span><span class="p">)</span>
-  <span class="c1">#</span>
-  <span class="k">if</span> <span class="s1">'_id'</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
-    <span class="n">instance_id</span> <span class="o">=</span> <span class="n">sanitize_sha1sum</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_id'</span><span class="p">])</span>
-    <span class="k">assert</span> <span class="n">instance_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="s1">'Invalid session id'</span>
-    <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-    <span class="c1"># only instances which exist can be executed</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="k">await</span> <span class="n">find_room</span><span class="p">(</span><span class="n">instance_id</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="k">await</span> <span class="n">_instance_exists</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">):</span>
-      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'This instance does not exist.'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
-      <span class="k">return</span>
-  <span class="k">else</span><span class="p">:</span>
-    <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-    <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="k">await</span> <span class="n">_prepare_data</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
-    <span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="k">await</span> <span class="n">_prepare_request</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
-    <span class="n">instance_id</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_prepare_results</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-  <span class="c1">#</span>
-  <span class="k">if</span> <span class="s1">'catalog-integration'</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'EXTRAS'</span><span class="p">]:</span>
-    <span class="c1"># if you execute the notebook, it should get registered</span>
-    <span class="c1">#  we'll omit metadata which would already be captured</span>
-    <span class="c1">#  when the instance was created</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.parse.nb</span><span class="w"> </span><span class="kn">import</span> <span class="n">nb_from_ipynb_io</span>
+  <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'output'</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)))</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
     <span class="k">try</span><span class="p">:</span>
-      <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.notebooks</span><span class="w"> </span><span class="kn">import</span> <span class="n">InstanceInfo</span><span class="p">,</span> <span class="n">add_instance</span>
-      <span class="k">await</span> <span class="n">add_instance</span><span class="p">(</span>
-        <span class="n">InstanceInfo</span><span class="p">(</span><span class="n">instance</span><span class="o">=</span><span class="n">instance_id</span><span class="p">),</span>
-        <span class="n">auth</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_auth'</span><span class="p">),</span>
-        <span class="n">config</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_config'</span><span class="p">),</span>
+      <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">ipynb</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+        <span class="n">nb</span> <span class="o">=</span> <span class="n">nb_from_ipynb_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+      <span class="k">return</span> <span class="s1">'missing'</span>
+  <span class="n">nbexecute</span> <span class="o">=</span> <span class="n">nb</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'metadata'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'appyter'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'nbexecute'</span><span class="p">,</span> <span class="p">{})</span>
+  <span class="k">if</span> <span class="s1">'completed'</span> <span class="ow">in</span> <span class="n">nbexecute</span><span class="p">:</span> <span class="k">return</span> <span class="s1">'completed'</span>
+  <span class="k">elif</span> <span class="s1">'started'</span> <span class="ow">in</span> <span class="n">nbexecute</span><span class="p">:</span> <span class="k">return</span> <span class="s1">'started'</span>
+  <span class="k">else</span><span class="p">:</span> <span class="k">return</span> <span class="s1">'pending'</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_started_long_ago</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Whether an execution without any events (e.g. from before event logs) started long enough</span>
+<span class="sd">  ago that it would have written some if it were still running</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">STALE_TIMEOUT</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.parse.nb</span><span class="w"> </span><span class="kn">import</span> <span class="n">nb_from_ipynb_io</span>
+  <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'output'</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)))</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">ipynb</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+      <span class="n">nb</span> <span class="o">=</span> <span class="n">nb_from_ipynb_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
+  <span class="n">started</span> <span class="o">=</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'appyter'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'nbexecute'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'started'</span><span class="p">)</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="n">started</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">started</span><span class="p">)</span>
+  <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+    <span class="k">return</span> <span class="kc">True</span>
+  <span class="k">return</span> <span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">started</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">STALE_TIMEOUT</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reset_execution</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Allow a failed execution (one which started but never completed) to be executed again</span>
+<span class="sd">  '''</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.parse.nb</span><span class="w"> </span><span class="kn">import</span> <span class="n">nb_from_ipynb_io</span><span class="p">,</span> <span class="n">nb_to_ipynb_io</span>
+  <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'output'</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)))</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">ipynb</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+      <span class="n">nb</span> <span class="o">=</span> <span class="n">nb_from_ipynb_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span>
+    <span class="n">nbexecute</span> <span class="o">=</span> <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'appyter'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'nbexecute'</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">nbexecute</span> <span class="ow">and</span> <span class="s1">'completed'</span> <span class="ow">in</span> <span class="n">nbexecute</span><span class="p">:</span>
+      <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">'Refusing to reset a completed execution'</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">ipynb</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
+      <span class="n">nb_to_ipynb_io</span><span class="p">(</span><span class="n">nb</span><span class="p">,</span> <span class="n">fw</span><span class="p">)</span>
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_execute</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">fallback_executor</span><span class="p">):</span>
+  <span class="n">config</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">]</span>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">messages</span><span class="p">():</span>
+    <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'status'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="s1">'Submitting execution...'</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">_prepare_executor</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">fallback_executor</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
+      <span class="n">job</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+        <span class="n">cwd</span><span class="o">=</span><span class="sa">f</span><span class="s2">"output/</span><span class="si">{</span><span class="n">instance_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">ipynb</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'IPYNB'</span><span class="p">]),</span>
+        <span class="n">session</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span>
+        <span class="nb">id</span><span class="o">=</span><span class="n">generate_uuid</span><span class="p">(),</span>
+        <span class="c1"># where the execution reports its progress, relative to `storage`</span>
+        <span class="n">url</span><span class="o">=</span><span class="n">events_url</span><span class="p">(</span><span class="n">instance_id</span><span class="p">),</span>
+        <span class="n">storage</span><span class="o">=</span><span class="n">storage</span><span class="p">,</span>
+        <span class="n">debug</span><span class="o">=</span><span class="n">config</span><span class="p">[</span><span class="s1">'DEBUG'</span><span class="p">],</span>
       <span class="p">)</span>
-    <span class="k">except</span><span class="p">:</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
-  <span class="c1">#</span>
-  <span class="k">if</span> <span class="k">await</span> <span class="n">find_room</span><span class="p">(</span><span class="n">instance_id</span><span class="p">):</span>
-    <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'status'</span><span class="p">,</span> <span class="s1">'Joining existing execution...'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
-    <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)</span>
-  <span class="k">else</span><span class="p">:</span>
+      <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">executor</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="o">**</span><span class="n">job</span><span class="p">):</span>
+        <span class="k">yield</span> <span class="n">msg</span>
+  <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_emitter</span><span class="p">(</span><span class="n">events_url</span><span class="p">(</span><span class="n">instance_id</span><span class="p">),</span> <span class="n">storage</span><span class="o">=</span><span class="n">storage</span><span class="p">)</span> <span class="k">as</span> <span class="n">emit</span><span class="p">:</span>
+    <span class="k">await</span> <span class="n">relay</span><span class="p">(</span><span class="n">messages</span><span class="p">(),</span> <span class="n">emit</span><span class="p">)</span>
+
+<div class="viewcode-block" id="execute">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.execute">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+  <span class="n">instance_id</span> <span class="o">=</span> <span class="n">_instance_id</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+  <span class="k">if</span> <span class="n">instance_id</span> <span class="ow">in</span> <span class="n">_executions</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">_id</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s1">'running'</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="mi">202</span><span class="p">)</span>
+  <span class="n">_executions</span><span class="p">[</span><span class="n">instance_id</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span> <span class="c1"># reserve it while we check on it</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="n">data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request_data</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
       <span class="n">storage</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_prepare_storage</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-      <span class="k">async</span> <span class="k">with</span> <span class="n">_prepare_executor</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">executor</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
-        <span class="k">async</span> <span class="k">with</span> <span class="n">room_lock</span><span class="p">(</span><span class="n">instance_id</span><span class="p">):</span>
-          <span class="k">await</span> <span class="n">enter_room</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)</span>
-          <span class="k">try</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'status'</span><span class="p">,</span> <span class="s1">'Submitting execution...'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">instance_id</span><span class="p">)</span>
-            <span class="n">job</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-              <span class="n">cwd</span><span class="o">=</span><span class="sa">f</span><span class="s2">"output/</span><span class="si">{</span><span class="n">instance_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-              <span class="n">ipynb</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'IPYNB'</span><span class="p">]),</span>
-              <span class="n">session</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span>
-              <span class="nb">id</span><span class="o">=</span><span class="n">generate_uuid</span><span class="p">(),</span>
-              <span class="c1"># the execution authenticates with this token to report back to the instance's room</span>
-              <span class="n">url</span><span class="o">=</span><span class="n">join_url</span><span class="p">(</span><span class="n">executor_callback_url</span><span class="p">(</span><span class="n">request_url</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'INTERNAL_URL'</span><span class="p">)),</span> <span class="n">instance_id</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'?'</span> <span class="o">+</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlencode</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="n">forward_token</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'SECRET_KEY'</span><span class="p">],</span> <span class="n">instance_id</span><span class="p">))),</span>
-              <span class="n">storage</span><span class="o">=</span><span class="n">storage</span><span class="p">,</span>
-              <span class="n">debug</span><span class="o">=</span><span class="n">config</span><span class="p">[</span><span class="s1">'DEBUG'</span><span class="p">],</span>
-            <span class="p">)</span>
-            <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">executor</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="o">**</span><span class="n">job</span><span class="p">):</span>
-              <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">event</span><span class="o">=</span><span class="n">msg</span><span class="p">[</span><span class="s1">'type'</span><span class="p">],</span> <span class="n">data</span><span class="o">=</span><span class="n">msg</span><span class="p">[</span><span class="s1">'data'</span><span class="p">],</span> <span class="n">to</span><span class="o">=</span><span class="n">instance_id</span><span class="p">))</span>
-          <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
-            <span class="k">raise</span>
-          <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
-            <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'An unhandled executor error occurred, please try again later.'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
-    <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
-      <span class="k">raise</span>
-    <span class="k">except</span><span class="p">:</span>
-      <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
-      <span class="k">await</span> <span class="n">socketio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span> <span class="s1">'An unhandled initialization error occurred, please try again later.'</span><span class="p">,</span> <span class="n">to</span><span class="o">=</span><span class="n">sid</span><span class="p">)</span>
-      <span class="k">raise</span></div>
+    <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+      <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPForbidden</span><span class="p">()</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_execution_state</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'IPYNB'</span><span class="p">]))</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'missing'</span><span class="p">:</span>
+      <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'completed'</span><span class="p">:</span>
+      <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">_id</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="n">state</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+    <span class="c1"># an execution which isn't complete may be in progress elsewhere (e.g. queued or running</span>
+    <span class="c1">#  in a job), or may have failed (e.g. the process running it died): its event log tells us</span>
+    <span class="n">fs</span> <span class="o">=</span> <span class="n">events_fs</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)</span>
+    <span class="n">log_state</span> <span class="o">=</span> <span class="k">await</span> <span class="n">execution_log_state</span><span class="p">(</span><span class="n">fs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">log_state</span> <span class="o">==</span> <span class="s1">'active'</span> <span class="ow">or</span> <span class="p">(</span><span class="n">state</span> <span class="o">==</span> <span class="s1">'started'</span> <span class="ow">and</span> <span class="n">log_state</span> <span class="o">==</span> <span class="s1">'none'</span> <span class="ow">and</span> <span class="ow">not</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_started_long_ago</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'IPYNB'</span><span class="p">]))):</span>
+      <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">_id</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s1">'running'</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="mi">202</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s1">'started'</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">instance_id</span><span class="si">}</span><span class="s2">: resubmitting failed execution (</span><span class="si">{</span><span class="n">log_state</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+      <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_reset_execution</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'IPYNB'</span><span class="p">]))</span>
+    <span class="c1">#</span>
+    <span class="k">if</span> <span class="s1">'catalog-integration'</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'EXTRAS'</span><span class="p">]:</span>
+      <span class="c1"># if you execute the notebook, it should get registered (only when it's actually</span>
+      <span class="c1">#  submitted, not by whoever views a running execution), we'll omit metadata which</span>
+      <span class="c1">#  would already be captured when the instance was created</span>
+      <span class="k">try</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.extras.catalog_integration.notebooks</span><span class="w"> </span><span class="kn">import</span> <span class="n">InstanceInfo</span><span class="p">,</span> <span class="n">add_instance</span>
+        <span class="k">await</span> <span class="n">add_instance</span><span class="p">(</span><span class="n">InstanceInfo</span><span class="p">(</span><span class="n">instance</span><span class="o">=</span><span class="n">instance_id</span><span class="p">),</span> <span class="n">auth</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_auth'</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_config'</span><span class="p">))</span>
+      <span class="k">except</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
+    <span class="c1"># events from a previous attempt (e.g. one which failed)</span>
+    <span class="k">await</span> <span class="n">clear_events</span><span class="p">(</span><span class="n">fs</span><span class="p">)</span>
+    <span class="n">task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">_execute</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">]))</span>
+  <span class="k">except</span><span class="p">:</span>
+    <span class="k">del</span> <span class="n">_executions</span><span class="p">[</span><span class="n">instance_id</span><span class="p">]</span>
+    <span class="k">raise</span>
+  <span class="n">_executions</span><span class="p">[</span><span class="n">instance_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">task</span>
+  <span class="n">task</span><span class="o">.</span><span class="n">add_done_callback</span><span class="p">(</span><span class="k">lambda</span> <span class="n">_</span><span class="p">:</span> <span class="n">_executions</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">instance_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+  <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">_id</span><span class="o">=</span><span class="n">instance_id</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s1">'submitted'</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="mi">202</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="events">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.events">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">events</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+  <span class="n">instance_id</span> <span class="o">=</span> <span class="n">_instance_id</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+  <span class="n">data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">request_data</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="n">storage</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_prepare_storage</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+  <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPForbidden</span><span class="p">()</span>
+  <span class="n">ipynb</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s1">'_config'</span><span class="p">][</span><span class="s1">'IPYNB'</span><span class="p">])</span>
+  <span class="c1"># (only instances which exist have events)</span>
+  <span class="k">if</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_execution_state</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'missing'</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPNotFound</span><span class="p">()</span>
+  <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">_streams</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_EVENT_STREAMS</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPServiceUnavailable</span><span class="p">(</span><span class="n">reason</span><span class="o">=</span><span class="s1">'Too many viewers, please try again later'</span><span class="p">)</span>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">is_complete</span><span class="p">():</span>
+    <span class="k">return</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">to_thread</span><span class="p">(</span><span class="n">_execution_state</span><span class="p">,</span> <span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">,</span> <span class="n">ipynb</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'completed'</span>
+  <span class="c1">#</span>
+  <span class="n">response</span> <span class="o">=</span> <span class="n">web</span><span class="o">.</span><span class="n">StreamResponse</span><span class="p">(</span><span class="n">headers</span><span class="o">=</span><span class="p">{</span>
+    <span class="s1">'Content-Type'</span><span class="p">:</span> <span class="s1">'text/event-stream'</span><span class="p">,</span>
+    <span class="s1">'Cache-Control'</span><span class="p">:</span> <span class="s1">'no-cache'</span><span class="p">,</span>
+    <span class="c1"># don't let nginx buffer the stream</span>
+    <span class="s1">'X-Accel-Buffering'</span><span class="p">:</span> <span class="s1">'no'</span><span class="p">,</span>
+  <span class="p">})</span>
+  <span class="k">await</span> <span class="n">response</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+  <span class="n">fs</span> <span class="o">=</span> <span class="n">events_fs</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)</span>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">on_stale</span><span class="p">(</span><span class="o">*</span><span class="n">failure</span><span class="p">):</span>
+    <span class="c1"># recorded in the log so that every viewer sees it, and the execution can be resubmitted,</span>
+    <span class="c1">#  if the log itself says it's stale (rather than since when we're following it, e.g. it</span>
+    <span class="c1">#  might have just been (re)submitted) &amp; there's a log (e.g. not an id nobody executed)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">STALE_TIMEOUT</span>
+    <span class="n">log_state</span> <span class="o">=</span> <span class="k">await</span> <span class="n">execution_log_state</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">stale_timeout</span><span class="o">=</span><span class="n">STALE_TIMEOUT</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">log_state</span> <span class="o">==</span> <span class="s1">'stale'</span><span class="p">:</span>
+      <span class="k">await</span> <span class="n">write_events</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="o">*</span><span class="n">failure</span><span class="p">)</span>
+      <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">elif</span> <span class="n">log_state</span> <span class="ow">in</span> <span class="p">{</span><span class="s1">'active'</span><span class="p">,</span> <span class="s1">'ended'</span><span class="p">}:</span>
+      <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">else</span><span class="p">:</span>
+      <span class="k">return</span> <span class="kc">None</span>
+  <span class="n">last_write</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+  <span class="n">_streams</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">read_events</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">is_complete</span><span class="o">=</span><span class="n">is_complete</span><span class="p">,</span> <span class="n">on_stale</span><span class="o">=</span><span class="n">on_stale</span><span class="p">):</span>
+      <span class="k">if</span> <span class="n">msg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">response</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"data: </span><span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+        <span class="n">last_write</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+      <span class="k">elif</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">last_write</span> <span class="o">&gt;</span> <span class="mi">15</span><span class="p">:</span>
+        <span class="c1"># keep-alive for proxies</span>
+        <span class="k">await</span> <span class="n">response</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">": keep-alive</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">last_write</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+  <span class="k">except</span> <span class="ne">ConnectionResetError</span><span class="p">:</span>
+    <span class="c1"># the client went away</span>
+    <span class="k">return</span> <span class="n">response</span>
+  <span class="k">finally</span><span class="p">:</span>
+    <span class="n">_streams</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>
+  <span class="k">await</span> <span class="n">response</span><span class="o">.</span><span class="n">write_eof</span><span class="p">()</span>
+  <span class="k">return</span> <span class="n">response</span></div>
+
+
+<div class="viewcode-block" id="register">
+<a class="viewcode-back" href="../../../../appyter.render.flask_app.html#appyter.render.flask_app.execution.register">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_slash</span>
+  <span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_post</span><span class="p">(</span><span class="n">join_slash</span><span class="p">(</span><span class="n">prefix</span><span class="p">,</span> <span class="s1">'execute'</span><span class="p">,</span> <span class="s1">'</span><span class="si">{instance_id}</span><span class="s1">'</span><span class="p">),</span> <span class="n">execute</span><span class="p">)</span>
+  <span class="n">app</span><span class="o">.</span><span class="n">router</span><span class="o">.</span><span class="n">add_get</span><span class="p">(</span><span class="n">join_slash</span><span class="p">(</span><span class="n">prefix</span><span class="p">,</span> <span class="s1">'events'</span><span class="p">,</span> <span class="s1">'</span><span class="si">{instance_id}</span><span class="s1">'</span><span class="p">),</span> <span class="n">events</span><span class="p">)</span></div>
 
 </pre></div>
 

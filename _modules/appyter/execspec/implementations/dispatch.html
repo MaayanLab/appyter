@@ -88,10 +88,7 @@
       <span class="c1"># the notebook was already executed (e.g. this was a retried submission)</span>
       <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'status'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Your execution was already submitted.."</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-      <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'status'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Queued successfully, you are at position </span><span class="si">{</span><span class="n">queue_size</span><span class="si">}</span><span class="s2">, your execution will begin when resources are available.."</span><span class="p">)</span>
-    <span class="c1"># TODO: room drop hotfix until we have queue tracking</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
-    <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">60</span><span class="p">)</span></div>
+      <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'status'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Queued successfully, you are at position </span><span class="si">{</span><span class="n">queue_size</span><span class="si">}</span><span class="s2">, your execution will begin when resources are available.."</span><span class="p">)</span></div>
 
 </pre></div>
 

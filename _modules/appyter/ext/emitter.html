@@ -35,7 +35,6 @@
             
   <h1>Source code for appyter.ext.emitter</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -52,63 +51,23 @@
 <div class="viewcode-block" id="url_to_emitter">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.emitter.url_to_emitter">[docs]</a>
 <span class="nd">@contextlib</span><span class="o">.</span><span class="n">asynccontextmanager</span>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">url_to_emitter</span><span class="p">(</span><span class="n">url</span><span class="p">):</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">url_to_emitter</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Get an emitter for a url:</span>
+<span class="sd">  file://...               write json lines to a file (e.g. file:///dev/stdout)</span>
+<span class="sd">  storage://events/{id}/   write to the event log of an execution, see `appyter.ext.events`</span>
+<span class="sd">                            `storage` resolves `storage://` explicitly, otherwise the</span>
+<span class="sd">                            registered storage (see `appyter.ext.fsspec.storage`) is used</span>
+<span class="sd">  '''</span>
   <span class="k">if</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'file://'</span><span class="p">):</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">fsspec</span>
     <span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
       <span class="k">yield</span> <span class="n">json_emitter_factory</span><span class="p">(</span><span class="n">fw</span><span class="p">)</span>
-  <span class="k">elif</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'http://'</span><span class="p">)</span> <span class="ow">or</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'https://'</span><span class="p">):</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">fsspec</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">urllib.parse</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncClient</span>
-    <span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'file:///dev/stderr'</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
-      <span class="n">fallback_emitter</span> <span class="o">=</span> <span class="n">json_emitter_factory</span><span class="p">(</span><span class="n">fw</span><span class="p">)</span>
-      <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncClient</span><span class="p">()</span> <span class="k">as</span> <span class="n">sio</span><span class="p">:</span>
-        <span class="n">url_parsed</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">urlparse</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-        <span class="n">url_path</span><span class="p">,</span> <span class="n">room</span> <span class="o">=</span> <span class="n">url_parsed</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s1">'/'</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-        <span class="c1"># the token which allows us to forward events to the room</span>
-        <span class="n">token</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">parse</span><span class="o">.</span><span class="n">parse_qs</span><span class="p">(</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">query</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'token'</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">try</span><span class="p">:</span>
-          <span class="k">await</span> <span class="n">sio</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">netloc</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-            <span class="n">socketio_path</span><span class="o">=</span><span class="n">url_path</span><span class="p">,</span>
-            <span class="n">auth</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">room</span><span class="o">=</span><span class="n">room</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span> <span class="k">if</span> <span class="n">token</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-          <span class="p">)</span>
-        <span class="k">except</span><span class="p">:</span>
-          <span class="k">await</span> <span class="n">fallback_emitter</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span>
-            <span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span>
-            <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Failed to connect to </span><span class="si">{</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">netloc</span><span class="si">}{</span><span class="n">url_parsed</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">... falling back to stderr"</span><span class="p">,</span>
-            <span class="n">traceback</span><span class="o">=</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">(),</span>
-          <span class="p">))</span>
-        <span class="k">else</span><span class="p">:</span>
-          <span class="k">try</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">sio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="s1">'join'</span><span class="p">,</span> <span class="n">room</span><span class="p">)</span>
-          <span class="k">except</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">fallback_emitter</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span>
-              <span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span>
-              <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Failed to join </span><span class="si">{</span><span class="n">room</span><span class="si">}</span><span class="s2">..."</span><span class="p">,</span>
-              <span class="n">traceback</span><span class="o">=</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">(),</span>
-            <span class="p">))</span>
-        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="n">msg</span><span class="p">):</span>
-          <span class="k">try</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">sio</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="n">msg</span><span class="p">[</span><span class="s1">'type'</span><span class="p">],</span> <span class="n">msg</span><span class="p">[</span><span class="s1">'data'</span><span class="p">],</span> <span class="n">to</span><span class="o">=</span><span class="n">room</span><span class="p">)</span>
-          <span class="k">except</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">fallback_emitter</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span>
-              <span class="n">traceback</span><span class="o">=</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">(),</span>
-            <span class="p">))</span>
-        <span class="k">try</span><span class="p">:</span>
-          <span class="k">yield</span> <span class="n">emit</span>
-        <span class="k">finally</span><span class="p">:</span>
-          <span class="k">try</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">sio</span><span class="o">.</span><span class="n">disconnect</span><span class="p">()</span>
-          <span class="k">except</span><span class="p">:</span>
-            <span class="k">await</span> <span class="n">fallback_emitter</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span>
-              <span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span>
-              <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Failed to disconnect."</span><span class="p">,</span>
-              <span class="n">traceback</span><span class="o">=</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">(),</span>
-            <span class="p">))</span>
+  <span class="k">elif</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'storage://'</span><span class="p">):</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">EventLogWriter</span><span class="p">,</span> <span class="n">url_to_events_fs</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">EventLogWriter</span><span class="p">(</span><span class="n">url_to_events_fs</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="n">storage</span><span class="p">))</span> <span class="k">as</span> <span class="n">writer</span><span class="p">:</span>
+      <span class="k">yield</span> <span class="n">writer</span><span class="o">.</span><span class="n">emit</span>
   <span class="k">else</span><span class="p">:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Emitter not recognized, falling back to stderr"</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Emitter not recognized (</span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">), falling back to stderr"</span><span class="p">)</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">fsspec</span>
     <span class="k">with</span> <span class="n">fsspec</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'file:///dev/stderr'</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
       <span class="k">yield</span> <span class="n">json_emitter_factory</span><span class="p">(</span><span class="n">fw</span><span class="p">)</span></div>

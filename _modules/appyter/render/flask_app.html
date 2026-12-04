@@ -68,16 +68,12 @@
   <span class="kn">from</span><span class="w"> </span><span class="nn">flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">Flask</span><span class="p">,</span> <span class="n">Blueprint</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">flask_cors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CORS</span>
   <span class="c1">#</span>
-  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">core</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.static</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.export</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.upload</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.execution</span>
-  <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.room_manager</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.drs</span>
-  <span class="k">if</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">'debug'</span><span class="p">]:</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.livereload</span>
   <span class="c1">#</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_env</span><span class="p">,</span> <span class="n">find_blueprints</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_slash</span>
@@ -105,12 +101,12 @@
         <span class="k">raise</span> <span class="n">web</span><span class="o">.</span><span class="n">HTTPFound</span><span class="p">(</span><span class="n">location</span><span class="o">=</span><span class="n">request</span><span class="o">.</span><span class="n">url</span><span class="p">)</span>
     <span class="n">app</span><span class="o">.</span><span class="n">middlewares</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">error_handler</span><span class="p">)</span>
   <span class="c1">#</span>
-  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Initializing socketio...'</span><span class="p">)</span>
-  <span class="n">socketio</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">join_slash</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'PREFIX'</span><span class="p">],</span> <span class="s1">'socket.io'</span><span class="p">))</span>
-  <span class="nd">@app</span><span class="o">.</span><span class="n">cleanup_ctx</span><span class="o">.</span><span class="n">append</span>
-  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">initialize_socketio</span><span class="p">(</span><span class="n">app</span><span class="p">):</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">socketio</span><span class="p">:</span>
-      <span class="k">yield</span>
+  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Registering execution, event &amp; upload handlers...'</span><span class="p">)</span>
+  <span class="n">appyter</span><span class="o">.</span><span class="n">render</span><span class="o">.</span><span class="n">flask_app</span><span class="o">.</span><span class="n">execution</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">config</span><span class="p">[</span><span class="s1">'PREFIX'</span><span class="p">])</span>
+  <span class="n">appyter</span><span class="o">.</span><span class="n">render</span><span class="o">.</span><span class="n">flask_app</span><span class="o">.</span><span class="n">upload</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">config</span><span class="p">[</span><span class="s1">'PREFIX'</span><span class="p">])</span>
+  <span class="k">if</span> <span class="n">config</span><span class="p">[</span><span class="s1">'DEBUG'</span><span class="p">]:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">appyter.render.flask_app.livereload</span>
+    <span class="n">appyter</span><span class="o">.</span><span class="n">render</span><span class="o">.</span><span class="n">flask_app</span><span class="o">.</span><span class="n">livereload</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">config</span><span class="p">[</span><span class="s1">'PREFIX'</span><span class="p">])</span>
   <span class="c1">#</span>
   <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Initializing flask...'</span><span class="p">)</span>
   <span class="n">flask_app</span> <span class="o">=</span> <span class="n">Flask</span><span class="p">(</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">static_url_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">static_folder</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>

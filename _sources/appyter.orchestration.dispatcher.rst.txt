@@ -12,14 +12,6 @@ appyter.orchestration.dispatcher.core module
    :undoc-members:
    :show-inheritance:
 
-appyter.orchestration.dispatcher.socketio module
-------------------------------------------------
-
-.. automodule:: appyter.orchestration.dispatcher.socketio
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 appyter.orchestration.dispatcher.test\_dispatcher module
 --------------------------------------------------------
 

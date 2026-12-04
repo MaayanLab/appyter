@@ -76,22 +76,6 @@ appyter.render.flask\_app.production module
    :undoc-members:
    :show-inheritance:
 
-appyter.render.flask\_app.room\_manager module
-----------------------------------------------
-
-.. automodule:: appyter.render.flask_app.room_manager
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-appyter.render.flask\_app.socketio module
------------------------------------------
-
-.. automodule:: appyter.render.flask_app.socketio
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 appyter.render.flask\_app.static module
 ---------------------------------------
 

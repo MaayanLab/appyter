@@ -47,7 +47,6 @@
   <span class="kn">from</span><span class="w"> </span><span class="nn">aiohttp</span><span class="w"> </span><span class="kn">import</span> <span class="n">web</span>
   <span class="c1">#</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.orchestration.dispatcher.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_core</span>
-  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.orchestration.dispatcher.socketio</span><span class="w"> </span><span class="kn">import</span> <span class="n">socketio</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">join_slash</span>
   <span class="c1">#</span>
   <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Initializing aiohttp...'</span><span class="p">)</span>
@@ -77,9 +76,6 @@
     <span class="n">app</span><span class="o">.</span><span class="n">add_subapp</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'PREFIX'</span><span class="p">],</span> <span class="n">core</span><span class="p">)</span>
   <span class="k">else</span><span class="p">:</span>
     <span class="n">app</span> <span class="o">=</span> <span class="n">core</span>
-  <span class="c1">#</span>
-  <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'Initializing socketio...'</span><span class="p">)</span>
-  <span class="n">socketio</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">join_slash</span><span class="p">(</span><span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">][</span><span class="s1">'PREFIX'</span><span class="p">],</span> <span class="s1">'socket.io'</span><span class="p">))</span>
   <span class="c1">#</span>
   <span class="k">return</span> <span class="n">app</span></div>
 

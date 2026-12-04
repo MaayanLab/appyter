@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>appyter.ext.events &#8212; Appyter 0.0.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/nature.css?v=0f882399" />
+    <script src="../../../_static/documentation_options.js?v=d45e8c67"></script>
+    <script src="../../../_static/doctools.js?v=9a2dae69"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.ext.events</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for appyter.ext.events</h1><div class="highlight"><pre>
+<span></span><span class="sd">''' Execution event logs kept in storage.</span>
+
+<span class="sd">The events of an execution are written to `events/{instance_id}/` in storage as immutable</span>
+<span class="sd"> batches: each flush writes a new object exactly once, and nothing is ever appended to or</span>
+<span class="sd"> rewritten. This works on object stores (e.g. S3) where writes are atomic but appends aren't</span>
+<span class="sd"> possible, and lets several writers (e.g. the appyter and the execution's job) report</span>
+<span class="sd"> concurrently without clobbering each other.</span>
+
+<span class="sd">Readers list the directory and replay batches in name order (names start with a timestamp).</span>
+
+<span class="sd">While they're open, writers which are quiet for a while overwrite their own heartbeat object</span>
+<span class="sd"> (`heartbeat-{writer}`, an object store write is atomic), so readers can tell a long-running</span>
+<span class="sd"> (silent) cell from an execution nobody is reporting on anymore (e.g. the process running or</span>
+<span class="sd"> coordinating it died). Readers notice heartbeats by their changing modification time/etag in</span>
+<span class="sd"> the listings they already make: when there's been nothing new (no batch, no heartbeat) for</span>
+<span class="sd"> `STALE_TIMEOUT` seconds, the execution is considered failed.</span>
+
+<span class="sd">Event messages are `{ 'type': ..., 'data': ... }` with the types:</span>
+<span class="sd">  nb         the full notebook (at the start of the execution)</span>
+<span class="sd">  cell       [cell, cell_index], an updated cell</span>
+<span class="sd">  status     a status message</span>
+<span class="sd">  progress   the index of the cell being executed</span>
+<span class="sd">  error      an error message</span>
+<span class="sd">  end        no more events will follow, `data.completed` is true when the</span>
+<span class="sd">               executed notebook has been completely written to storage</span>
+<span class="sd">'''</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_async</span>
+
+<span class="c1"># how long a writer can be quiet before it writes a heartbeat</span>
+<span class="n">HEARTBEAT_INTERVAL</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'APPYTER_EVENTS_HEARTBEAT_INTERVAL'</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+<span class="c1"># how long without anything new (not even a heartbeat) before an execution is considered failed</span>
+<span class="n">STALE_TIMEOUT</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'APPYTER_EVENTS_STALE_TIMEOUT'</span><span class="p">,</span> <span class="mi">120</span><span class="p">))</span>
+<span class="n">FAILURE_MESSAGE</span> <span class="o">=</span> <span class="s1">'Our servers experienced an error, please try again later.'</span>
+
+<div class="viewcode-block" id="events_url">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.events_url">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">events_url</span><span class="p">(</span><span class="n">instance_id</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s1">'storage://'</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The url (relative to storage) where an instance's events are written</span>
+<span class="sd">  '''</span>
+  <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">root</span><span class="si">}</span><span class="s2">events/</span><span class="si">{</span><span class="n">instance_id</span><span class="si">}</span><span class="s2">/"</span></div>
+
+
+<div class="viewcode-block" id="events_fs">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.events_fs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">events_fs</span><span class="p">(</span><span class="n">storage</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' A filesystem rooted at the events directory of an instance in a given storage uri</span>
+<span class="sd">  '''</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+  <span class="k">return</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'events'</span><span class="p">,</span> <span class="n">instance_id</span><span class="p">)))</span></div>
+
+
+<div class="viewcode-block" id="url_to_events_fs">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.url_to_events_fs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">url_to_events_fs</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' A filesystem rooted at an events url (storage://events/{instance_id}/),</span>
+<span class="sd">  `storage` resolves `storage://` explicitly, otherwise the registered storage is used</span>
+<span class="sd">  '''</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+  <span class="k">if</span> <span class="n">storage</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">url</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'storage://'</span><span class="p">):</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.urllib</span><span class="w"> </span><span class="kn">import</span> <span class="n">URI</span>
+    <span class="k">return</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="n">storage</span><span class="p">)</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">url</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s1">'storage://'</span><span class="p">):])))</span>
+  <span class="k">return</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="n">url</span><span class="p">)</span></div>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_write_batch</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">content</span><span class="p">):</span>
+  <span class="k">try</span><span class="p">:</span> <span class="n">fs</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+  <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span> <span class="k">pass</span> <span class="c1"># e.g. object stores without directories</span>
+  <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s1">'wb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span>
+    <span class="n">fw</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+
+<span class="n">HEARTBEAT_PREFIX</span> <span class="o">=</span> <span class="s1">'heartbeat-'</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_info_version</span><span class="p">(</span><span class="n">info</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Something which changes whenever an object is overwritten, if the listing tells us</span>
+<span class="sd">  '''</span>
+  <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'ETag'</span><span class="p">,</span> <span class="s1">'etag'</span><span class="p">,</span> <span class="s1">'LastModified'</span><span class="p">,</span> <span class="s1">'last_modified'</span><span class="p">,</span> <span class="s1">'mtime'</span><span class="p">,</span> <span class="s1">'created'</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="k">return</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="n">key</span><span class="p">]),</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'size'</span><span class="p">))</span>
+  <span class="k">return</span> <span class="kc">None</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_info_time</span><span class="p">(</span><span class="n">info</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' When an object was last written (in seconds since the epoch), if the listing tells us</span>
+<span class="sd">  '''</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+  <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'LastModified'</span><span class="p">,</span> <span class="s1">'last_modified'</span><span class="p">,</span> <span class="s1">'mtime'</span><span class="p">):</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="p">):</span> <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span> <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+  <span class="k">return</span> <span class="kc">None</span>
+
+<span class="c1"># listings are always refreshed: filesystems like s3fs cache them for the lifetime of the</span>
+<span class="c1">#  (shared) filesystem instance, which would hide batches written by other processes</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_list</span><span class="p">(</span><span class="n">fs</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Returns (sorted batch names, { heartbeat name: info })</span>
+<span class="sd">  '''</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="n">infos</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+  <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">[],</span> <span class="p">{}</span>
+  <span class="n">batches</span><span class="p">,</span> <span class="n">heartbeats</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">{}</span>
+  <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">infos</span><span class="p">:</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">posixpath</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s1">'name'</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'.json'</span><span class="p">):</span> <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">HEARTBEAT_PREFIX</span><span class="p">):</span> <span class="n">heartbeats</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">info</span>
+  <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">batches</span><span class="p">),</span> <span class="n">heartbeats</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_list_batches</span><span class="p">(</span><span class="n">fs</span><span class="p">):</span>
+  <span class="k">return</span> <span class="n">_list</span><span class="p">(</span><span class="n">fs</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_heartbeat_versions</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">heartbeats</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The version of each heartbeat, read from the objects themselves if listings don't say</span>
+<span class="sd">  '''</span>
+  <span class="n">versions</span> <span class="o">=</span> <span class="p">{}</span>
+  <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">heartbeats</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">version</span> <span class="o">=</span> <span class="n">_info_version</span><span class="p">(</span><span class="n">info</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">version</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="k">try</span><span class="p">:</span> <span class="n">version</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'content'</span><span class="p">,</span> <span class="n">fs</span><span class="o">.</span><span class="n">cat_file</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+      <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span> <span class="k">continue</span>
+    <span class="n">versions</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">version</span>
+  <span class="k">return</span> <span class="n">versions</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_remove</span><span class="p">(</span><span class="n">fs</span><span class="p">):</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+      <span class="n">fs</span><span class="o">.</span><span class="n">rm</span><span class="p">(</span><span class="n">posixpath</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+    <span class="n">fs</span><span class="o">.</span><span class="n">rmdir</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
+  <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+    <span class="k">pass</span>
+
+<div class="viewcode-block" id="clear_events">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.clear_events">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">clear_events</span><span class="p">(</span><span class="n">fs</span><span class="p">):</span>
+  <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">_remove</span><span class="p">)(</span><span class="n">fs</span><span class="p">)</span></div>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_batch_time</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' The (writer's) time a batch was written, in seconds since the epoch</span>
+<span class="sd">  '''</span>
+  <span class="k">try</span><span class="p">:</span> <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'-'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="mf">1e9</span>
+  <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span> <span class="k">return</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="execution_log_state">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.execution_log_state">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">execution_log_state</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">stale_timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Summarize an event log (e.g. to decide whether an execution can be resubmitted):</span>
+<span class="sd">  none     there are no events</span>
+<span class="sd">  ended    the last event ended the stream, without the notebook being complete</span>
+<span class="sd">  stale    nothing was written for (twice) `stale_timeout`, judged by the batch names (the</span>
+<span class="sd">            writers' clocks) &amp; heartbeats' modification times (the store's clock), hence the margin</span>
+<span class="sd">  active   otherwise</span>
+<span class="sd">  '''</span>
+  <span class="k">if</span> <span class="n">stale_timeout</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="n">stale_timeout</span> <span class="o">=</span> <span class="n">STALE_TIMEOUT</span>
+  <span class="n">names</span><span class="p">,</span> <span class="n">heartbeats</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">_list</span><span class="p">)(</span><span class="n">fs</span><span class="p">)</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">heartbeats</span><span class="p">:</span> <span class="k">return</span> <span class="s1">'none'</span>
+  <span class="k">if</span> <span class="n">names</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+      <span class="n">last_batch</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">cat_file</span><span class="p">)(</span><span class="n">names</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">FileNotFoundError</span><span class="p">):</span>
+      <span class="n">last_batch</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'end'</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'data'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'completed'</span><span class="p">)</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">last_batch</span><span class="p">):</span>
+      <span class="c1"># writers remove their heartbeat when they're done, one which is still beating means an</span>
+      <span class="c1">#  execution is still going (e.g. the end came from a duplicate), it mustn't be reset</span>
+      <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+      <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">t</span> <span class="o">&lt;=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stale_timeout</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_info_time</span><span class="p">,</span> <span class="n">heartbeats</span><span class="o">.</span><span class="n">values</span><span class="p">())):</span>
+        <span class="k">return</span> <span class="s1">'ended'</span>
+  <span class="n">written</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="o">*</span><span class="p">((</span><span class="n">_batch_time</span><span class="p">(</span><span class="n">names</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),)</span> <span class="k">if</span> <span class="n">names</span> <span class="k">else</span> <span class="p">()),</span>
+    <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="n">_info_time</span><span class="p">,</span> <span class="n">heartbeats</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
+  <span class="p">)</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+  <span class="k">if</span> <span class="n">written</span> <span class="ow">and</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="nb">max</span><span class="p">(</span><span class="n">written</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stale_timeout</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s1">'stale'</span>
+  <span class="k">return</span> <span class="s1">'active'</span></div>
+
+
+<div class="viewcode-block" id="write_events">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.write_events">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">write_events</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="o">*</span><span class="n">msgs</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Write a batch of events immediately (e.g. to report a failure)</span>
+<span class="sd">  '''</span>
+  <span class="n">writer</span> <span class="o">=</span> <span class="n">EventLogWriter</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">heartbeat_interval</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+  <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">msgs</span><span class="p">:</span> <span class="n">writer</span><span class="o">.</span><span class="n">_add</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+  <span class="k">await</span> <span class="n">writer</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="EventLogWriter">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.EventLogWriter">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">EventLogWriter</span><span class="p">:</span>
+<span class="w">  </span><span class="sd">''' Write events to an event directory in batches.</span>
+
+<span class="sd">  Events are flushed at most every `flush_interval` seconds, successive updates to the same</span>
+<span class="sd">   cell within a batch are coalesced (cells are re-emitted in full on every output).</span>
+<span class="sd">  While the writer is open, it overwrites its heartbeat object if it was quiet for</span>
+<span class="sd">   `heartbeat_interval`, the object is removed when the writer is closed.</span>
+<span class="sd">  Once the notebook is completely written (an `end` event with `completed`), the event</span>
+<span class="sd">   directory is removed after `cleanup_delay` seconds, giving readers a chance to see it.</span>
+<span class="sd">  '''</span>
+  <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fs</span><span class="p">,</span> <span class="n">flush_interval</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">cleanup_delay</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">heartbeat_interval</span><span class="o">=</span><span class="n">HEARTBEAT_INTERVAL</span><span class="p">):</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">fs</span> <span class="o">=</span> <span class="n">fs</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">flush_interval</span> <span class="o">=</span> <span class="n">flush_interval</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">cleanup_delay</span> <span class="o">=</span> <span class="n">cleanup_delay</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">heartbeat_interval</span> <span class="o">=</span> <span class="n">heartbeat_interval</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_id</span> <span class="o">=</span> <span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_seq</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">HEARTBEAT_PREFIX</span><span class="si">}{</span><span class="bp">self</span><span class="o">.</span><span class="n">_id</span><span class="si">}</span><span class="s2">"</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_written</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_last_write</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_closed</span> <span class="o">=</span> <span class="kc">False</span>
+
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">heartbeat_interval</span><span class="p">:</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_heartbeats</span><span class="p">())</span>
+    <span class="k">return</span> <span class="bp">self</span>
+
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_stop_heartbeats</span><span class="p">()</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+    <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remove_heartbeat</span><span class="p">()</span>
+
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_remove_heartbeat</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_written</span><span class="p">:</span> <span class="k">return</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_written</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">():</span>
+      <span class="k">try</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">rm</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_name</span><span class="p">)</span>
+      <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span> <span class="k">pass</span>
+      <span class="c1"># if it was the last thing in the (cleaned up) directory</span>
+      <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">ls</span><span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">rmdir</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
+      <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span> <span class="k">pass</span>
+    <span class="k">try</span><span class="p">:</span>
+      <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">remove</span><span class="p">)()</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
+
+  <span class="k">def</span><span class="w"> </span><span class="nf">_stop_heartbeats</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat</span> <span class="o">=</span> <span class="kc">None</span>
+
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_heartbeats</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+      <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_write</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">heartbeat_interval</span> <span class="o">-</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()))</span>
+      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_closed</span><span class="p">:</span> <span class="k">return</span>
+      <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_write</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heartbeat_interval</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+          <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="c1"># overwritten every time (the content changes so that its etag does too)</span>
+            <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">_write_batch</span><span class="p">)(</span><span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_name</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time_ns</span><span class="p">())</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_written</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
+          <span class="k">raise</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+          <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_last_write</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+
+  <span class="k">def</span><span class="w"> </span><span class="nf">_add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'cell'</span><span class="p">:</span>
+      <span class="n">index</span> <span class="o">=</span> <span class="n">msg</span><span class="p">[</span><span class="s1">'data'</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+      <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'nb'</span><span class="p">:</span> <span class="k">break</span>
+        <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'cell'</span> <span class="ow">and</span> <span class="n">other</span><span class="p">[</span><span class="s1">'data'</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">index</span><span class="p">:</span>
+          <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">msg</span>
+          <span class="k">return</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_delayed_flush</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">flush_interval</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+      <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+    <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
+      <span class="k">raise</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
+
+<div class="viewcode-block" id="EventLogWriter.flush">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.EventLogWriter.flush">[docs]</a>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+      <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">:</span> <span class="k">return</span>
+      <span class="n">batch</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">,</span> <span class="p">[]</span>
+      <span class="n">name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time_ns</span><span class="p">()</span><span class="si">:</span><span class="s2">020d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_id</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_seq</span><span class="si">:</span><span class="s2">06d</span><span class="si">}</span><span class="s2">.json"</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_seq</span> <span class="o">+=</span> <span class="mi">1</span>
+      <span class="c1"># a json array: unlike json lines, a partially written batch can never be valid</span>
+      <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">_write_batch</span><span class="p">)(</span><span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_last_write</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="EventLogWriter.emit">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.EventLogWriter.emit">[docs]</a>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">msg</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_closed</span><span class="p">:</span> <span class="k">return</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_add</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'end'</span><span class="p">:</span>
+      <span class="c1"># nothing (but maybe a late error) follows an end, no more heartbeats</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_stop_heartbeats</span><span class="p">()</span>
+      <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="o">=</span> <span class="kc">None</span>
+      <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+      <span class="k">if</span> <span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'data'</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'completed'</span><span class="p">):</span>
+        <span class="c1"># the results are in the notebook now, the events are no longer necessary</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_closed</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cleanup_delay</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">clear_events</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_heartbeat_written</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_timer</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_delayed_flush</span><span class="p">())</span></div>
+
+
+  <span class="fm">__call__</span> <span class="o">=</span> <span class="n">emit</span></div>
+
+
+<div class="viewcode-block" id="read_events">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.read_events">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">read_events</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="n">is_complete</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">on_stale</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">poll_interval</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">complete_check_interval</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">complete_grace</span><span class="o">=</span><span class="mf">30.0</span><span class="p">,</span> <span class="n">stale_timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Replay &amp; follow the events in an event directory until an `end` event.</span>
+
+<span class="sd">  `is_complete` is an async callable checked (at most every `complete_check_interval` seconds)</span>
+<span class="sd">   when there's nothing new, it's true once the notebook was completely written. The writer</span>
+<span class="sd">   saves the notebook *before* its last events (the final cells, success &amp; `end`), so a</span>
+<span class="sd">   complete notebook alone doesn't end the stream, we produce an `end` once:</span>
+<span class="sd">  - the event directory is gone (it was cleaned up, or this is a late viewer), or</span>
+<span class="sd">  - `complete_grace` seconds have passed without one (e.g. the writer died before ending it)</span>
+
+<span class="sd">  If nothing new (no batch, no heartbeat) is written for `stale_timeout` seconds and the notebook</span>
+<span class="sd">   isn't complete, nobody is reporting on the execution anymore (e.g. the process running it</span>
+<span class="sd">   died): we report a failure. `on_stale` is an async callable which records it in the log</span>
+<span class="sd">   (so every viewer sees it, and the execution can be resubmitted), we follow it from there.</span>
+<span class="sd">   It decides (e.g. with the log's own times, rather than since when *we* are following it):</span>
+<span class="sd">   it returns True when it recorded the failure, False when the execution isn't stale after</span>
+<span class="sd">   all (we keep following), anything else when there's nothing to record it in (we report it).</span>
+
+<span class="sd">  `None` is yielded when there was nothing new (e.g. to send keep-alives).</span>
+<span class="sd">  '''</span>
+  <span class="k">if</span> <span class="n">stale_timeout</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="n">stale_timeout</span> <span class="o">=</span> <span class="n">STALE_TIMEOUT</span>
+  <span class="n">seen</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+  <span class="n">last_complete_check</span> <span class="o">=</span> <span class="kc">None</span>
+  <span class="n">complete_since</span> <span class="o">=</span> <span class="kc">None</span>
+  <span class="n">last_activity</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+  <span class="n">stale_reported</span> <span class="o">=</span> <span class="kc">False</span>
+  <span class="n">heartbeat_versions</span> <span class="o">=</span> <span class="p">{}</span>
+  <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+    <span class="n">listing</span><span class="p">,</span> <span class="n">heartbeats</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">_list</span><span class="p">)(</span><span class="n">fs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">heartbeats</span><span class="p">:</span>
+      <span class="n">versions</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">_heartbeat_versions</span><span class="p">)(</span><span class="n">fs</span><span class="p">,</span> <span class="n">heartbeats</span><span class="p">)</span>
+      <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">heartbeat_versions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">!=</span> <span class="n">version</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">version</span> <span class="ow">in</span> <span class="n">versions</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+        <span class="c1"># a writer is (still) alive</span>
+        <span class="n">last_activity</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+      <span class="n">heartbeat_versions</span> <span class="o">=</span> <span class="n">versions</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">listing</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+      <span class="k">try</span><span class="p">:</span>
+        <span class="n">batch</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">fs</span><span class="o">.</span><span class="n">cat_file</span><span class="p">)(</span><span class="n">name</span><span class="p">))</span>
+      <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">FileNotFoundError</span><span class="p">):</span>
+        <span class="c1"># not completely written yet, we'll try again (in order) next time</span>
+        <span class="k">break</span>
+      <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+      <span class="n">last_activity</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+      <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">batch</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">msg</span>
+        <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'end'</span><span class="p">:</span>
+          <span class="k">return</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span> <span class="ow">and</span> <span class="n">is_complete</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+      <span class="k">if</span> <span class="n">complete_since</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">last_complete_check</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">last_complete_check</span> <span class="o">&gt;=</span> <span class="n">complete_check_interval</span><span class="p">):</span>
+        <span class="n">last_complete_check</span> <span class="o">=</span> <span class="n">now</span>
+        <span class="k">if</span> <span class="k">await</span> <span class="n">is_complete</span><span class="p">():</span>
+          <span class="n">complete_since</span> <span class="o">=</span> <span class="n">now</span>
+      <span class="k">if</span> <span class="n">complete_since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">listing</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">complete_since</span> <span class="o">&gt;=</span> <span class="n">complete_grace</span><span class="p">):</span>
+        <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'end'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">completed</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span> <span class="ow">and</span> <span class="n">complete_since</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">stale_reported</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">last_activity</span> <span class="o">&gt;=</span> <span class="n">stale_timeout</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no events for </span><span class="si">{</span><span class="n">now</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">last_activity</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">s, the execution is considered failed"</span><span class="p">)</span>
+      <span class="n">failure</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">FAILURE_MESSAGE</span><span class="p">),</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'end'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">completed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">failed</span><span class="o">=</span><span class="kc">True</span><span class="p">))]</span>
+      <span class="k">if</span> <span class="n">on_stale</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+          <span class="n">recorded</span> <span class="o">=</span> <span class="k">await</span> <span class="n">on_stale</span><span class="p">(</span><span class="o">*</span><span class="n">failure</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
+          <span class="k">raise</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+          <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
+          <span class="n">recorded</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">recorded</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+          <span class="n">stale_reported</span> <span class="o">=</span> <span class="kc">True</span>
+          <span class="k">continue</span> <span class="c1"># we'll pick it up from the log</span>
+        <span class="k">elif</span> <span class="n">recorded</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+          <span class="n">last_activity</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+          <span class="k">yield</span> <span class="kc">None</span>
+          <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">poll_interval</span><span class="p">)</span>
+          <span class="k">continue</span>
+      <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">failure</span><span class="p">:</span> <span class="k">yield</span> <span class="n">msg</span>
+      <span class="k">return</span>
+    <span class="k">yield</span> <span class="kc">None</span>
+    <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">poll_interval</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="relay">
+<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.events.relay">[docs]</a>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">relay</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="n">emit</span><span class="p">):</span>
+<span class="w">  </span><span class="sd">''' Relay messages from an executor to an emitter.</span>
+
+<span class="sd">  If the execution fails without ending the event stream itself (e.g. the job could not</span>
+<span class="sd">   be started, or the process running it died), we end it so that viewers stop waiting.</span>
+<span class="sd">  '''</span>
+  <span class="n">ended</span> <span class="o">=</span> <span class="n">errored</span> <span class="o">=</span> <span class="kc">False</span>
+  <span class="k">try</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">:</span>
+      <span class="k">if</span> <span class="n">msg</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="k">continue</span>
+      <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'end'</span><span class="p">:</span> <span class="n">ended</span> <span class="o">=</span> <span class="kc">True</span>
+      <span class="k">elif</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'type'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'error'</span><span class="p">:</span> <span class="n">errored</span> <span class="o">=</span> <span class="kc">True</span>
+      <span class="k">await</span> <span class="n">emit</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+  <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">ended</span><span class="p">:</span>
+      <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">():</span>
+        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+          <span class="k">await</span> <span class="n">emit</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="s1">'The execution was cancelled.'</span><span class="p">))</span>
+          <span class="k">await</span> <span class="n">emit</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'end'</span><span class="p">))</span>
+      <span class="c1"># (e.g. while shutting down, we may be cancelled again before it's written)</span>
+      <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">finish_despite_cancellation</span>
+      <span class="k">await</span> <span class="n">finish_despite_cancellation</span><span class="p">(</span><span class="n">report</span><span class="p">())</span>
+    <span class="k">raise</span>
+  <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
+    <span class="n">errored</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">await</span> <span class="n">emit</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="s1">'An unhandled executor error occurred, please try again later.'</span><span class="p">))</span>
+  <span class="k">if</span> <span class="n">errored</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">ended</span><span class="p">:</span>
+    <span class="k">await</span> <span class="n">emit</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'end'</span><span class="p">))</span></div>
+
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.ext.events</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2020, Ma&#39;ayanlab.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.4.7.
+    </div>
+  </body>
+</html>

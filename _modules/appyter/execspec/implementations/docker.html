@@ -116,7 +116,8 @@
         <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span> <span class="k">raise</span>
         <span class="k">except</span><span class="p">:</span> <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">msg</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-      <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Container exited with error code"</span><span class="p">)</span></div>
+      <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">FAILURE_MESSAGE</span>
+      <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="sa">f</span><span class="s2">"The execution's container exited unexpectedly (exit code </span><span class="si">{</span><span class="n">msg</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">FAILURE_MESSAGE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
 </pre></div>
 

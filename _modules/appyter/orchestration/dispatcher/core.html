@@ -77,8 +77,8 @@
   <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'id'</span><span class="p">,</span> <span class="s1">'executor'</span><span class="p">,</span> <span class="s1">'url'</span><span class="p">,</span> <span class="s1">'storage'</span><span class="p">,</span> <span class="s1">'cwd'</span><span class="p">,</span> <span class="s1">'ipynb'</span><span class="p">):</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">job</span><span class="p">[</span><span class="n">key</span><span class="p">]:</span> <span class="k">return</span> <span class="sa">f</span><span class="s2">"Invalid job, </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> is required"</span>
   <span class="k">if</span> <span class="ow">not</span> <span class="n">_executor_allowed</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">],</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'EXECUTOR_PATTERN'</span><span class="p">)):</span> <span class="k">return</span> <span class="s1">'Executor not allowed'</span>
-  <span class="c1"># where the job reports its progress (to the appyter which submitted it)</span>
-  <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s1">'^https?://'</span><span class="p">,</span> <span class="n">job</span><span class="p">[</span><span class="s1">'url'</span><span class="p">]):</span> <span class="k">return</span> <span class="s1">'Invalid job url'</span>
+  <span class="c1"># where the job reports its progress: the instance's event log in its storage</span>
+  <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s1">'storage://events/[0-9a-f]</span><span class="si">{40}</span><span class="s1">/'</span><span class="p">,</span> <span class="n">job</span><span class="p">[</span><span class="s1">'url'</span><span class="p">]):</span> <span class="k">return</span> <span class="s1">'Invalid job url'</span>
   <span class="k">return</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="token_auth">
@@ -175,6 +175,11 @@
     <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]:</span>
     <span class="k">if</span> <span class="n">job_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">]:</span>
+      <span class="c1"># the job's event log is kept open (with heartbeats) from now on, so that viewers can tell</span>
+      <span class="c1">#  a queued job from one nobody is reporting on anymore</span>
+      <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">EventLogWriter</span><span class="p">,</span> <span class="n">url_to_events_fs</span>
+      <span class="n">event_log</span> <span class="o">=</span> <span class="n">EventLogWriter</span><span class="p">(</span><span class="n">url_to_events_fs</span><span class="p">(</span><span class="n">request_data</span><span class="p">[</span><span class="s1">'url'</span><span class="p">],</span> <span class="n">storage</span><span class="o">=</span><span class="n">request_data</span><span class="p">[</span><span class="s1">'storage'</span><span class="p">]))</span>
+      <span class="n">core</span><span class="p">[</span><span class="s1">'event_logs'</span><span class="p">][</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="k">await</span> <span class="n">event_log</span><span class="o">.</span><span class="fm">__aenter__</span><span class="p">()</span>
       <span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">][</span><span class="n">job_id</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">request_data</span><span class="p">,</span> <span class="n">queued_ts</span><span class="o">=</span><span class="n">_now</span><span class="p">())</span>
       <span class="n">core</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]</span><span class="o">.</span><span class="n">notify_all</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">json_response</span><span class="p">(</span><span class="n">_position</span><span class="p">(</span><span class="n">core</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">],</span> <span class="n">job_id</span><span class="p">))</span></div>
@@ -188,6 +193,8 @@
   <span class="c1"># job id =&gt; job, in submission order, jobs which have started have a `started_ts`</span>
   <span class="n">app</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">]</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
   <span class="n">app</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">]</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Condition</span><span class="p">()</span>
+  <span class="c1"># job id =&gt; its (open) event log</span>
+  <span class="n">app</span><span class="p">[</span><span class="s1">'event_logs'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
   <span class="n">timeout</span> <span class="o">=</span> <span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'TIMEOUT'</span><span class="p">)</span>
   <span class="k">if</span> <span class="n">timeout</span><span class="p">:</span> <span class="n">timeout</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span>
   <span class="c1">#</span>
@@ -197,6 +204,7 @@
       <span class="n">dispatcher</span><span class="p">(</span>
         <span class="n">tasks</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">'tasks'</span><span class="p">],</span>
         <span class="n">tasks_changed</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">'tasks_changed'</span><span class="p">],</span>
+        <span class="n">event_logs</span><span class="o">=</span><span class="n">app</span><span class="p">[</span><span class="s1">'event_logs'</span><span class="p">],</span>
         <span class="n">jobs_per_image</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">app</span><span class="p">[</span><span class="s1">'config'</span><span class="p">][</span><span class="s1">'JOBS_PER_IMAGE'</span><span class="p">]),</span>
         <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
       <span class="p">)</span>
@@ -218,6 +226,16 @@
       <span class="k">await</span> <span class="n">worker</span>
     <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
       <span class="k">pass</span>
+  <span class="c1"># let the viewers of jobs which never started know now, rather than when they go stale</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">FAILURE_MESSAGE</span>
+  <span class="k">for</span> <span class="n">job_id</span><span class="p">,</span> <span class="n">event_log</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">app</span><span class="p">[</span><span class="s1">'event_logs'</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+    <span class="k">try</span><span class="p">:</span>
+      <span class="k">await</span> <span class="n">event_log</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'error'</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">FAILURE_MESSAGE</span><span class="p">))</span>
+      <span class="k">await</span> <span class="n">event_log</span><span class="o">.</span><span class="n">emit</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s1">'end'</span><span class="p">))</span>
+      <span class="k">await</span> <span class="n">event_log</span><span class="o">.</span><span class="fm">__aexit__</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+      <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"failed to close the event log of </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+  <span class="n">app</span><span class="p">[</span><span class="s1">'event_logs'</span><span class="p">]</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
 
 <div class="viewcode-block" id="create_core">
 <a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.create_core">[docs]</a>
@@ -233,19 +251,20 @@
 
 <div class="viewcode-block" id="dispatch">
 <a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.dispatch">[docs]</a>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatch</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job</span><span class="p">):</span>
-  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.emitter</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_emitter</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatch</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job</span><span class="p">,</span> <span class="n">emit</span><span class="p">):</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.events</span><span class="w"> </span><span class="kn">import</span> <span class="n">relay</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.execspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_executor</span>
-  <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_executor</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">])</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
-    <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_emitter</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'url'</span><span class="p">])</span> <span class="k">as</span> <span class="n">emitter</span><span class="p">:</span>
+  <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">messages</span><span class="p">():</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">url_to_executor</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s1">'executor'</span><span class="p">])</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
       <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Dispatching job </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
       <span class="k">async</span> <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">executor</span><span class="o">.</span><span class="n">_run</span><span class="p">(</span><span class="o">**</span><span class="n">job</span><span class="p">):</span>
-        <span class="k">await</span> <span class="n">emitter</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></div>
+        <span class="k">yield</span> <span class="n">msg</span>
+  <span class="k">await</span> <span class="n">relay</span><span class="p">(</span><span class="n">messages</span><span class="p">(),</span> <span class="n">emit</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="dispatcher">
 <a class="viewcode-back" href="../../../../appyter.orchestration.dispatcher.html#appyter.orchestration.dispatcher.core.dispatcher">[docs]</a>
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatcher</span><span class="p">(</span><span class="n">tasks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">dispatcher</span><span class="p">(</span><span class="n">tasks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">event_logs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">  </span><span class="sd">''' A worker: runs the next job which can be run, one at a time</span>
 <span class="sd">  '''</span>
   <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
@@ -253,8 +272,9 @@
       <span class="k">await</span> <span class="n">tasks_changed</span><span class="o">.</span><span class="n">wait_for</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_next_job</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
       <span class="n">job_id</span><span class="p">,</span> <span class="n">job</span> <span class="o">=</span> <span class="n">_next_job</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">jobs_per_image</span><span class="p">)</span>
       <span class="n">job</span><span class="p">[</span><span class="s1">'started_ts'</span><span class="p">]</span> <span class="o">=</span> <span class="n">_now</span><span class="p">()</span>
+    <span class="n">event_log</span> <span class="o">=</span> <span class="n">event_logs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-      <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait_for</span><span class="p">(</span><span class="n">dispatch</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+      <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait_for</span><span class="p">(</span><span class="n">dispatch</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">job</span><span class="p">,</span> <span class="n">event_log</span><span class="o">.</span><span class="n">emit</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">CancelledError</span><span class="p">:</span>
       <span class="k">raise</span>
     <span class="k">except</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">TimeoutError</span><span class="p">:</span>
@@ -262,12 +282,16 @@
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
       <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"dispatch error: </span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">finally</span><span class="p">:</span>
-      <span class="c1"># (so a worker cancelled (again) while finishing still frees the slot)</span>
+      <span class="c1"># (so a worker cancelled (again) while finishing still closes the log &amp; frees the slot)</span>
       <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.asyncio.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">finish_despite_cancellation</span>
-      <span class="k">await</span> <span class="n">finish_despite_cancellation</span><span class="p">(</span><span class="n">_finish</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="p">,</span> <span class="n">job_id</span><span class="p">))</span></div>
+      <span class="k">await</span> <span class="n">finish_despite_cancellation</span><span class="p">(</span><span class="n">_finish</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="p">,</span> <span class="n">event_logs</span><span class="p">,</span> <span class="n">job_id</span><span class="p">))</span></div>
 
 
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_finish</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="p">,</span> <span class="n">job_id</span><span class="p">):</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_finish</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">tasks_changed</span><span class="p">,</span> <span class="n">event_logs</span><span class="p">,</span> <span class="n">job_id</span><span class="p">):</span>
+  <span class="n">event_log</span> <span class="o">=</span> <span class="n">event_logs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+  <span class="k">if</span> <span class="n">event_log</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span> <span class="k">await</span> <span class="n">event_log</span><span class="o">.</span><span class="fm">__aexit__</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span> <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"failed to close the event log of </span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
   <span class="k">async</span> <span class="k">with</span> <span class="n">tasks_changed</span><span class="p">:</span>
     <span class="n">tasks</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">tasks_changed</span><span class="o">.</span><span class="n">notify_all</span><span class="p">()</span>

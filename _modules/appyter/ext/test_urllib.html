@@ -63,18 +63,6 @@
   <span class="n">assert_eq</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">URI</span><span class="p">(</span><span class="s1">'http://o:5000/#?a=1'</span><span class="p">)</span><span class="o">.</span><span class="n">with_fragment</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span> <span class="s1">'http://o:5000/'</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="test_executor_callback_url">
-<a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.test_urllib.test_executor_callback_url">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">test_executor_callback_url</span><span class="p">():</span>
-  <span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.flask_app.execution</span><span class="w"> </span><span class="kn">import</span> <span class="n">executor_callback_url</span>
-  <span class="n">url</span> <span class="o">=</span> <span class="s1">'https://appyters.example.com/MyAppyter/socket.io/'</span>
-  <span class="n">assert_eq</span><span class="p">(</span><span class="n">executor_callback_url</span><span class="p">(</span><span class="n">url</span><span class="p">),</span> <span class="n">url</span><span class="p">)</span>
-  <span class="n">assert_eq</span><span class="p">(</span>
-    <span class="n">executor_callback_url</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="s1">'http://appyter-myappyter.ns.svc:5000'</span><span class="p">),</span>
-    <span class="s1">'http://appyter-myappyter.ns.svc:5000/MyAppyter/socket.io/'</span><span class="p">,</span>
-  <span class="p">)</span></div>
-
-
 <div class="viewcode-block" id="test_uri_join_escapes_query_and_fragment">
 <a class="viewcode-back" href="../../../appyter.ext.html#appyter.ext.test_urllib.test_uri_join_escapes_query_and_fragment">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">test_uri_join_escapes_query_and_fragment</span><span class="p">():</span>
