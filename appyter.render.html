@@ -219,6 +219,16 @@ to markdown / removing them as necessary.</p>
 <dd></dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.nbexecute.ensure_saved">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.nbexecute.</span></span><span class="sig-name descname"><span class="pre">ensure_saved</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ipynb</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nb</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/nbexecute.html#ensure_saved"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.nbexecute.ensure_saved" title="Link to this definition">¶</a></dt>
+<dd><p>The notebook was written through the fuse mount, where its upload happens in the fuse process
+which doesn’t report failures to us (the final notebook was occasionally missing from storage while
+the execution looked successful): make sure storage has it, writing it directly otherwise.</p>
+<p>The stored notebook is this execution’s final one if it has its completion time (serializations
+differ, e.g. by the cell ids nbformat generates).</p>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="appyter.render.nbexecute.iopub_hook_factory">
 <span class="sig-prename descclassname"><span class="pre">appyter.render.nbexecute.</span></span><span class="sig-name descname"><span class="pre">iopub_hook_factory</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nb</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/nbexecute.html#iopub_hook_factory"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.nbexecute.iopub_hook_factory" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -237,6 +247,20 @@ to markdown / removing them as necessary.</p>
 <dt class="sig sig-object py" id="appyter.render.nbexecute.nbexecute_sync">
 <span class="sig-prename descclassname"><span class="pre">appyter.render.nbexecute.</span></span><span class="sig-name descname"><span class="pre">nbexecute_sync</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ipynb=''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emit=&lt;function</span> <span class="pre">json_emitter_factory.&lt;locals&gt;.json_emitter&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd=''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subscribe=None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fuse=False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/nbexecute.html#nbexecute_sync"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.nbexecute.nbexecute_sync" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
+
+</section>
+<section id="module-appyter.render.test_nbexecute_save">
+<span id="appyter-render-test-nbexecute-save-module"></span><h2>appyter.render.test_nbexecute_save module<a class="headerlink" href="#module-appyter.render.test_nbexecute_save" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.test_nbexecute_save.test_ensure_saved_leaves_a_saved_notebook">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.test_nbexecute_save.</span></span><span class="sig-name descname"><span class="pre">test_ensure_saved_leaves_a_saved_notebook</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/test_nbexecute_save.html#test_ensure_saved_leaves_a_saved_notebook"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.test_nbexecute_save.test_ensure_saved_leaves_a_saved_notebook" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.render.test_nbexecute_save.test_ensure_saved_rewrites_a_lost_notebook">
+<span class="sig-prename descclassname"><span class="pre">appyter.render.test_nbexecute_save.</span></span><span class="sig-name descname"><span class="pre">test_ensure_saved_rewrites_a_lost_notebook</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/render/test_nbexecute_save.html#test_ensure_saved_rewrites_a_lost_notebook"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.render.test_nbexecute_save.test_ensure_saved_rewrites_a_lost_notebook" title="Link to this definition">¶</a></dt>
+<dd><p>The final notebook didn’t reach storage (e.g. its upload failed in the fuse process)</p>
+</dd></dl>
 
 </section>
 <section id="module-appyter.render">
@@ -270,10 +294,16 @@ to markdown / removing them as necessary.</p>
 <li><a class="reference internal" href="#module-appyter.render.nbexecute">appyter.render.nbexecute module</a><ul>
 <li><a class="reference internal" href="#appyter.render.nbexecute.cell_has_error"><code class="docutils literal notranslate"><span class="pre">cell_has_error()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.nbexecute.cell_is_code"><code class="docutils literal notranslate"><span class="pre">cell_is_code()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.nbexecute.ensure_saved"><code class="docutils literal notranslate"><span class="pre">ensure_saved()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.nbexecute.iopub_hook_factory"><code class="docutils literal notranslate"><span class="pre">iopub_hook_factory()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.nbexecute.nbexecute_async"><code class="docutils literal notranslate"><span class="pre">nbexecute_async()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.nbexecute.nbexecute_async_inner"><code class="docutils literal notranslate"><span class="pre">nbexecute_async_inner()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.render.nbexecute.nbexecute_sync"><code class="docutils literal notranslate"><span class="pre">nbexecute_sync()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-appyter.render.test_nbexecute_save">appyter.render.test_nbexecute_save module</a><ul>
+<li><a class="reference internal" href="#appyter.render.test_nbexecute_save.test_ensure_saved_leaves_a_saved_notebook"><code class="docutils literal notranslate"><span class="pre">test_ensure_saved_leaves_a_saved_notebook()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.render.test_nbexecute_save.test_ensure_saved_rewrites_a_lost_notebook"><code class="docutils literal notranslate"><span class="pre">test_ensure_saved_rewrites_a_lost_notebook()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-appyter.render">Module contents</a></li>

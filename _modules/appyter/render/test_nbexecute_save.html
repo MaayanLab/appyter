@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>appyter.render.test_nbexecute_save &#8212; Appyter 0.0.1 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/nature.css?v=0f882399" />
+    <script src="../../../_static/documentation_options.js?v=d45e8c67"></script>
+    <script src="../../../_static/doctools.js?v=9a2dae69"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.render.test_nbexecute_save</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for appyter.render.test_nbexecute_save</h1><div class="highlight"><pre>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">nbformat</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nbf</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.ext.fsspec.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_to_chroot_fs</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.parse.nb</span><span class="w"> </span><span class="kn">import</span> <span class="n">nb_to_ipynb_io</span><span class="p">,</span> <span class="n">nb_from_ipynb_io</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">appyter.render.nbexecute</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_saved</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_nb</span><span class="p">(</span><span class="o">**</span><span class="n">nbexecute</span><span class="p">):</span>
+  <span class="n">nb</span> <span class="o">=</span> <span class="n">nbf</span><span class="o">.</span><span class="n">v4</span><span class="o">.</span><span class="n">new_notebook</span><span class="p">()</span>
+  <span class="n">nb</span><span class="o">.</span><span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">nbf</span><span class="o">.</span><span class="n">v4</span><span class="o">.</span><span class="n">new_markdown_cell</span><span class="p">(</span><span class="s1">'hello'</span><span class="p">))</span>
+  <span class="n">nb</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">'appyter'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">nbexecute</span><span class="o">=</span><span class="n">nbexecute</span><span class="p">)</span>
+  <span class="k">return</span> <span class="n">nb</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_stored</span><span class="p">(</span><span class="n">fs</span><span class="p">):</span>
+  <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'a.ipynb'</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fr</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">nb_from_ipynb_io</span><span class="p">(</span><span class="n">fr</span><span class="p">)</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s1">'appyter'</span><span class="p">][</span><span class="s1">'nbexecute'</span><span class="p">]</span>
+
+<div class="viewcode-block" id="test_ensure_saved_rewrites_a_lost_notebook">
+<a class="viewcode-back" href="../../../appyter.render.html#appyter.render.test_nbexecute_save.test_ensure_saved_rewrites_a_lost_notebook">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_ensure_saved_rewrites_a_lost_notebook</span><span class="p">():</span>
+<span class="w">  </span><span class="sd">''' The final notebook didn't reach storage (e.g. its upload failed in the fuse process) '''</span>
+  <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="s1">'memory://ensure_saved_lost'</span><span class="p">,</span> <span class="n">cached</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'a.ipynb'</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span> <span class="n">nb_to_ipynb_io</span><span class="p">(</span><span class="n">_nb</span><span class="p">(</span><span class="n">started</span><span class="o">=</span><span class="s1">'t0'</span><span class="p">),</span> <span class="n">fw</span><span class="p">)</span>
+    <span class="n">ensure_saved</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">'a.ipynb'</span><span class="p">,</span> <span class="n">_nb</span><span class="p">(</span><span class="n">started</span><span class="o">=</span><span class="s1">'t0'</span><span class="p">,</span> <span class="n">completed</span><span class="o">=</span><span class="s1">'t1'</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="n">_stored</span><span class="p">(</span><span class="n">fs</span><span class="p">)</span> <span class="o">==</span> <span class="nb">dict</span><span class="p">(</span><span class="n">started</span><span class="o">=</span><span class="s1">'t0'</span><span class="p">,</span> <span class="n">completed</span><span class="o">=</span><span class="s1">'t1'</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="test_ensure_saved_leaves_a_saved_notebook">
+<a class="viewcode-back" href="../../../appyter.render.html#appyter.render.test_nbexecute_save.test_ensure_saved_leaves_a_saved_notebook">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_ensure_saved_leaves_a_saved_notebook</span><span class="p">():</span>
+  <span class="k">with</span> <span class="n">url_to_chroot_fs</span><span class="p">(</span><span class="s1">'memory://ensure_saved_ok'</span><span class="p">,</span> <span class="n">cached</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">fs</span><span class="p">:</span>
+    <span class="n">nb</span> <span class="o">=</span> <span class="n">_nb</span><span class="p">(</span><span class="n">started</span><span class="o">=</span><span class="s1">'t0'</span><span class="p">,</span> <span class="n">completed</span><span class="o">=</span><span class="s1">'t1'</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'a.ipynb'</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fw</span><span class="p">:</span> <span class="n">nb_to_ipynb_io</span><span class="p">(</span><span class="n">nb</span><span class="p">,</span> <span class="n">fw</span><span class="p">)</span>
+    <span class="n">writes</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">orig_open</span> <span class="o">=</span> <span class="n">fs</span><span class="o">.</span><span class="n">open</span>
+    <span class="n">fs</span><span class="o">.</span><span class="n">open</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">path</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s1">'rb'</span><span class="p">,</span> <span class="o">*</span><span class="n">a</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">:</span> <span class="p">((</span><span class="s1">'w'</span> <span class="ow">in</span> <span class="n">mode</span> <span class="ow">and</span> <span class="n">writes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">path</span><span class="p">)),</span> <span class="n">orig_open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">a</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">ensure_saved</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="s1">'a.ipynb'</span><span class="p">,</span> <span class="n">nb</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">writes</span> <span class="o">==</span> <span class="p">[]</span></div>
+
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">Appyter 0.0.1 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">appyter.render.test_nbexecute_save</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2020, Ma&#39;ayanlab.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.4.7.
+    </div>
+  </body>
+</html>

@@ -37,6 +37,14 @@ appyter.render.nbexecute module
    :undoc-members:
    :show-inheritance:
 
+appyter.render.test\_nbexecute\_save module
+-------------------------------------------
+
+.. automodule:: appyter.render.test_nbexecute_save
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Module contents
 ---------------
 
