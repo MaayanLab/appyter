@@ -33,6 +33,31 @@ def iopub_hook_factory(nb, emit):
     await emit({ 'type': 'cell', 'data': [cell, cell_index] })
   return iopub_hook
 
+def ensure_saved(fs, ipynb, nb):
+  ''' The notebook was written through the fuse mount, where its upload happens in the fuse process
+  which doesn't report failures to us (the final notebook was occasionally missing from storage while
+  the execution looked successful): make sure storage has it, writing it directly otherwise.
+
+  The stored notebook is this execution's final one if it has its completion time (serializations
+  differ, e.g. by the cell ids nbformat generates).
+  '''
+  from appyter.ext.asyncio.try_n_times import try_n_times
+  completed = nb.metadata['appyter']['nbexecute']['completed']
+  def is_saved():
+    try:
+      with fs.open(ipynb, 'r') as fr:
+        stored = nb_from_ipynb_io(fr)
+    except FileNotFoundError:
+      return False
+    return stored.get('metadata', {}).get('appyter', {}).get('nbexecute', {}).get('completed') == completed
+  if is_saved(): return
+  logger.warning(f"{ipynb} didn't reach storage through the mount, writing it directly")
+  def write():
+    with fs.open(ipynb, 'w') as fw:
+      nb_to_ipynb_io(nb, fw)
+    assert is_saved(), f"{ipynb} couldn't be saved"
+  try_n_times(3, write)
+
 def nbexecute_sync(ipynb='', emit=json_emitter_factory(sys.stdout), cwd='', subscribe=None, fuse=False):
   logger.info('starting')
   assert callable(emit), 'Emit must be callable'
@@ -107,6 +132,8 @@ def nbexecute_sync(ipynb='', emit=json_emitter_factory(sys.stdout), cwd='', subs
           nb_to_ipynb_io(nb, fw)
         #
         logger.info('finalized')
+      if fuse:
+        ensure_saved(fs, ipynb, nb)
     # the mount is closed now so everything has been written to storage
     if not exc and state['status'] == 'Saving...':
       state['status'] = 'Success'
