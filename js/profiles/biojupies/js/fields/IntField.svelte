@@ -1,4 +1,5 @@
 <script>
+  import HelpTooltip from '@/components/HelpTooltip.svelte'
   import is_null from '@/utils/null'
 
   export let args
@@ -19,7 +20,7 @@
 
 <div class="row px-4 px-lg-3 pb-4">
   <div class="col-lg-3 bold text-lg-right my-auto">
-    {args.label}{#if args.description}<sup data-toggle="tooltip" title="{args.description}"><i class="far fa-question-circle"></i></sup>{/if}:
+    {args.label}<HelpTooltip title={args.description} />:
   </div>
   <div class="col-lg-6 pt-2 pt-lg-0">
     <input

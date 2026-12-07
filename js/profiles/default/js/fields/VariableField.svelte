@@ -1,4 +1,5 @@
 <script>
+  import HelpTooltip from '@/components/HelpTooltip.svelte'
   import SSRField from '@/components/app/SSRField.svelte'
   export let args
 
@@ -24,7 +25,7 @@
   <div class="col-lg-3 bold text-lg-right my-auto">
     {args.label}
     {#if args.description}
-      <sup data-toggle="tooltip" title={args.description}><i class="far fa-question-circle"></i></sup>
+      <HelpTooltip title={args.description} />
     {/if}:
   </div>
   <div class="col-lg-6 pt-2 pt-lg-0">

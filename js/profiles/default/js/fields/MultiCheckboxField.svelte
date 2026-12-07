@@ -1,4 +1,5 @@
 <script>
+  import HelpTooltip from '@/components/HelpTooltip.svelte'
   import ensure_list from '@/utils/ensure_list'
 
   export let args
@@ -23,7 +24,7 @@ $: args.value = JSON.stringify(Object.keys(value).filter(k => value[k]))
   <div class="col-lg-3 bold text-lg-right my-auto">
     {args.label}
     {#if args.description}
-      <sup><i class="far fa-question-circle" data-toggle="tooltip" title="" data-original-title={args.description}></i></sup>
+      <HelpTooltip title={args.description} />
     {/if}:
   </div>
   <div class="col-lg-6 pt-2 pt-lg-0">
@@ -43,7 +44,7 @@ $: args.value = JSON.stringify(Object.keys(value).filter(k => value[k]))
             <span class="form-check-label">
               {choice}
               {#if args.descriptions && args.descriptions[choice]}
-                <sup><i class="far fa-question-circle" data-toggle="tooltip" title="" data-original-title={args.descriptions[choice]}></i></sup>
+                <HelpTooltip title={args.descriptions[choice]} />
               {/if}
             </span>
           </div>

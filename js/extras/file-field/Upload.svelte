@@ -1,4 +1,5 @@
 <script>
+  import HelpTooltip from '@/components/HelpTooltip.svelte'
   import auth from "@/lib/stores/keycloak_auth_store"
   import auth_headers from "@/utils/auth_headers"
 
@@ -161,7 +162,7 @@
   <div class="col-lg-3 bold text-lg-right my-auto">
     {args.label}
     {#if args.description}
-      <sup data-toggle="tooltip" title={args.description}><i class="far fa-question-circle"></i></sup>
+      <HelpTooltip title={args.description} />
     {/if}:
   </div>
   <div class="col-lg-6 pt-2 pt-lg-0">
@@ -228,7 +229,7 @@
         <div class="d-table-row">
           <span class="d-table-cell mr-1 my-1 p-1 text-right" style="white-space: nowrap">
             Load example{#if Object.keys(args.examples).length > 1}s{/if}
-            <sup data-toggle="tooltip" title="Load the example file directly into the appyter"><i class="far fa-question-circle"></i></sup>:
+            <HelpTooltip title="Load the example file directly into the appyter" />:
           </span>
           <div class="d-table-cell table-grow d-flex flex-wrap justify-content-start align-items-center">
             {#each Object.keys(args.examples) as example_name}
@@ -243,7 +244,7 @@
         <div class="d-table-row">
           <span class="d-table-cell mr-1 my-1 p-1 text-right" style="white-space: nowrap">
             Download example{#if Object.keys(args.examples).length > 1}s{/if}
-            <sup data-toggle="tooltip" title="Download the example file for inspection"><i class="far fa-question-circle"></i></sup>:
+            <HelpTooltip title="Download the example file for inspection" />:
           </span>
           <div class="d-table-cell table-grow d-flex flex-wrap justify-content-start align-items-center">
             {#each Object.keys(args.examples) as example_name}

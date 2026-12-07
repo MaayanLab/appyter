@@ -1,4 +1,5 @@
 <script>
+  import HelpTooltip from '@/components/HelpTooltip.svelte'
   import { onMount } from 'svelte'
   import Loader from '@/components/Loader.svelte'
 
@@ -98,7 +99,7 @@
   <div class="col-lg-3 bold text-lg-right my-auto">
     {args.label}
     {#if args.description}
-      <sup><i class="far fa-question-circle" data-toggle="tooltip" title="" data-original-title={args.description}></i></sup>
+      <HelpTooltip title={args.description} />
     {/if}:
   </div>
   <div class="autocomplete col-lg-6 pt-2 pt-lg-0">
