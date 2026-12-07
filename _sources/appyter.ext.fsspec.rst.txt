@@ -116,6 +116,14 @@ appyter.ext.fsspec.test\_fuse module
    :undoc-members:
    :show-inheritance:
 
+appyter.ext.fsspec.test\_fuse\_flush module
+-------------------------------------------
+
+.. automodule:: appyter.ext.fsspec.test_fuse_flush
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.ext.fsspec.test\_fuse\_wait module
 ------------------------------------------
 

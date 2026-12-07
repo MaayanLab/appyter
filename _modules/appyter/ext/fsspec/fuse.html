@@ -50,6 +50,9 @@
 <span class="sd">  '''</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
   <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">errno</span>
+  <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
+  <span class="kn">from</span><span class="w"> </span><span class="nn">fuse</span><span class="w"> </span><span class="kn">import</span> <span class="n">FuseOSError</span>
   <span class="kn">from</span><span class="w"> </span><span class="nn">fsspec.fuse</span><span class="w"> </span><span class="kn">import</span> <span class="n">FUSEr</span>
   <span class="k">class</span><span class="w"> </span><span class="nc">AppyterFUSEr</span><span class="p">(</span><span class="n">FUSEr</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
@@ -118,9 +121,47 @@
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">fs</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="s1">'rb+'</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
           <span class="n">f</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span><span class="n">length</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">flush</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">fh</span><span class="p">):</span>
+<span class="w">      </span><span class="sd">''' Upload what was written before close(2) returns. FUSE sends RELEASE (where fsspec</span>
+<span class="sd">      commits files) asynchronously after the close, so a file can still be on its way to the</span>
+<span class="sd">      store when its writer is done, or never get there at all if the mount is taken down before</span>
+<span class="sd">      the RELEASE is handled. FLUSH is synchronous, and its errors reach the writer.</span>
+<span class="sd">      '''</span>
+      <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fh</span><span class="p">)</span>
+      <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">fh</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="p">:</span> <span class="k">return</span> <span class="mi">0</span>
+      <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s1">'sync'</span><span class="p">):</span>
+          <span class="n">f</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+          <span class="n">f</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+      <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"failed to store </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">FuseOSError</span><span class="p">(</span><span class="n">errno</span><span class="o">.</span><span class="n">EIO</span><span class="p">)</span>
+      <span class="k">return</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fsync</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">datasync</span><span class="p">,</span> <span class="n">fh</span><span class="p">):</span>
+      <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">flush</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">fh</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">release</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">fh</span><span class="p">):</span>
       <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">fh</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-      <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">fh</span><span class="p">)</span>
+      <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">fh</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+      <span class="k">if</span> <span class="n">f</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+          <span class="n">f</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+          <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"failed to store </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="k">return</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">destroy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
+<span class="w">      </span><span class="sd">''' The filesystem is being unmounted: commit files whose RELEASE we never got</span>
+<span class="sd">      '''</span>
+      <span class="k">for</span> <span class="n">fh</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+        <span class="k">try</span><span class="p">:</span>
+          <span class="n">f</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+          <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"failed to store </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fh</span><span class="p">,</span><span class="w"> </span><span class="n">fh</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_exc</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+      <span class="bp">self</span><span class="o">.</span><span class="n">_writers</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
   <span class="k">return</span> <span class="n">AppyterFUSEr</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_fuse_run</span><span class="p">(</span><span class="n">fs_json</span><span class="p">,</span> <span class="n">fs_path</span><span class="p">,</span> <span class="n">mount_dir</span><span class="p">):</span>
@@ -189,10 +230,12 @@
         <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unmounting fs from </span><span class="si">{</span><span class="n">mount_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGINT</span><span class="p">)</span> <span class="c1"># SIGINT cleanly stops fsspec.fuse.run</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"waiting for process to end"</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-          <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">join</span><span class="p">)(</span><span class="mi">30</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">TimeoutError</span><span class="p">:</span>
+        <span class="c1"># files are stored as they're closed, this only waits for the teardown</span>
+        <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">join</span><span class="p">)(</span><span class="mi">30</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
+          <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fuse process didn't stop, terminating it"</span><span class="p">)</span>
           <span class="n">os</span><span class="o">.</span><span class="n">kill</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span> <span class="n">signal</span><span class="o">.</span><span class="n">SIGTERM</span><span class="p">)</span> <span class="c1"># SIGTERM unclean stop</span>
+          <span class="k">await</span> <span class="n">ensure_async</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">join</span><span class="p">)(</span><span class="mi">10</span><span class="p">)</span>
         <span class="k">await</span> <span class="n">async_try_n_times</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">ensure_async</span><span class="p">(</span><span class="k">lambda</span> <span class="n">path</span><span class="p">:</span> <span class="n">assert_true</span><span class="p">(</span><span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_mount</span><span class="p">())),</span> <span class="n">mount_dir</span><span class="p">)</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"done"</span><span class="p">)</span></div>
 

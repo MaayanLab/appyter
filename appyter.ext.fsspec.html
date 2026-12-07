@@ -830,6 +830,9 @@ works for this enabling the singleton to re-register itself across process bound
 <section id="appyter-ext-fsspec-test-fuse-module">
 <h2>appyter.ext.fsspec.test_fuse module<a class="headerlink" href="#appyter-ext-fsspec-test-fuse-module" title="Link to this heading">¶</a></h2>
 </section>
+<section id="appyter-ext-fsspec-test-fuse-flush-module">
+<h2>appyter.ext.fsspec.test_fuse_flush module<a class="headerlink" href="#appyter-ext-fsspec-test-fuse-flush-module" title="Link to this heading">¶</a></h2>
+</section>
 <section id="appyter-ext-fsspec-test-fuse-wait-module">
 <h2>appyter.ext.fsspec.test_fuse_wait module<a class="headerlink" href="#appyter-ext-fsspec-test-fuse-wait-module" title="Link to this heading">¶</a></h2>
 </section>
@@ -889,6 +892,27 @@ works for this enabling the singleton to re-register itself across process bound
 <dl class="py method">
 <dt class="sig sig-object py" id="appyter.ext.fsspec.writecache.LocalTempFile.discard">
 <span class="sig-name descname"><span class="pre">discard</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/fsspec/writecache.html#LocalTempFile.discard"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.fsspec.writecache.LocalTempFile.discard" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.fsspec.writecache.LocalTempFile.sync">
+<span class="sig-name descname"><span class="pre">sync</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/fsspec/writecache.html#LocalTempFile.sync"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.fsspec.writecache.LocalTempFile.sync" title="Link to this definition">¶</a></dt>
+<dd><p>Upload the file’s current contents to the store, keeping it open</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.fsspec.writecache.LocalTempFile.truncate">
+<span class="sig-name descname"><span class="pre">truncate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/fsspec/writecache.html#LocalTempFile.truncate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.fsspec.writecache.LocalTempFile.truncate" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.fsspec.writecache.LocalTempFile.write">
+<span class="sig-name descname"><span class="pre">write</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/fsspec/writecache.html#LocalTempFile.write"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.fsspec.writecache.LocalTempFile.write" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="appyter.ext.fsspec.writecache.LocalTempFile.writelines">
+<span class="sig-name descname"><span class="pre">writelines</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/ext/fsspec/writecache.html#LocalTempFile.writelines"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.ext.fsspec.writecache.LocalTempFile.writelines" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -1230,6 +1254,7 @@ possible.</p>
 <li><a class="reference internal" href="#appyter-ext-fsspec-test-chroot-module">appyter.ext.fsspec.test_chroot module</a></li>
 <li><a class="reference internal" href="#appyter-ext-fsspec-test-drs-module">appyter.ext.fsspec.test_drs module</a></li>
 <li><a class="reference internal" href="#appyter-ext-fsspec-test-fuse-module">appyter.ext.fsspec.test_fuse module</a></li>
+<li><a class="reference internal" href="#appyter-ext-fsspec-test-fuse-flush-module">appyter.ext.fsspec.test_fuse_flush module</a></li>
 <li><a class="reference internal" href="#appyter-ext-fsspec-test-fuse-wait-module">appyter.ext.fsspec.test_fuse_wait module</a></li>
 <li><a class="reference internal" href="#appyter-ext-fsspec-test-fuseless-mount-module">appyter.ext.fsspec.test_fuseless_mount module</a></li>
 <li><a class="reference internal" href="#appyter-ext-fsspec-test-mapperfs-module">appyter.ext.fsspec.test_mapperfs module</a></li>
@@ -1248,6 +1273,10 @@ possible.</p>
 <li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.close"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.close()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.commit"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.commit()</span></code></a></li>
 <li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.discard"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.discard()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.sync"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.sync()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.truncate"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.truncate()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.write"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.write()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.ext.fsspec.writecache.LocalTempFile.writelines"><code class="docutils literal notranslate"><span class="pre">LocalTempFile.writelines()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#appyter.ext.fsspec.writecache.WriteCacheFileSystem"><code class="docutils literal notranslate"><span class="pre">WriteCacheFileSystem</span></code></a><ul>
