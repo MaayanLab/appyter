@@ -14,6 +14,9 @@ def _fuser_class():
   '''
   import io
   import os
+  import errno
+  import traceback
+  from fuse import FuseOSError
   from fsspec.fuse import FUSEr
   class AppyterFUSEr(FUSEr):
     def __init__(self, *args, **kwargs):
@@ -82,9 +85,47 @@ def _fuser_class():
         with self.fs.open(fn, 'rb+') as f:
           f.truncate(length)
 
+    def flush(self, path, fh):
+      ''' Upload what was written before close(2) returns. FUSE sends RELEASE (where fsspec
+      commits files) asynchronously after the close, so a file can still be on its way to the
+      store when its writer is done, or never get there at all if the mount is taken down before
+      the RELEASE is handled. FLUSH is synchronous, and its errors reach the writer.
+      '''
+      f = self.cache.get(fh)
+      if f is None or fh not in self._writers: return 0
+      try:
+        if hasattr(f, 'sync'):
+          f.sync()
+        else:
+          f.flush()
+      except Exception:
+        logger.error(f"failed to store {path}\n{traceback.format_exc()}")
+        raise FuseOSError(errno.EIO)
+      return 0
+
+    def fsync(self, path, datasync, fh):
+      return self.flush(path, fh)
+
     def release(self, path, fh):
       self._writers.pop(fh, None)
-      return super().release(path, fh)
+      f = self.cache.pop(fh, None)
+      if f is not None:
+        try:
+          f.close()
+        except Exception:
+          logger.error(f"failed to store {path}\n{traceback.format_exc()}")
+      return 0
+
+    def destroy(self, path):
+      ''' The filesystem is being unmounted: commit files whose RELEASE we never got
+      '''
+      for fh, f in list(self.cache.items()):
+        try:
+          f.close()
+        except Exception:
+          logger.error(f"failed to store {self._writers.get(fh, fh)}\n{traceback.format_exc()}")
+      self.cache.clear()
+      self._writers.clear()
   return AppyterFUSEr
 
 def _fuse_run(fs_json, fs_path, mount_dir):
@@ -151,9 +192,11 @@ async def fs_mount(fs, fs_path='', mount_dir=None):
         logger.debug(f"unmounting fs from {mount_dir}")
         os.kill(proc.pid, signal.SIGINT) # SIGINT cleanly stops fsspec.fuse.run
         logger.debug(f"waiting for process to end")
-        try:
-          await ensure_async(proc.join)(30)
-        except TimeoutError:
+        # files are stored as they're closed, this only waits for the teardown
+        await ensure_async(proc.join)(30)
+        if proc.is_alive():
+          logger.warning(f"fuse process didn't stop, terminating it")
           os.kill(proc.pid, signal.SIGTERM) # SIGTERM unclean stop
+          await ensure_async(proc.join)(10)
         await async_try_n_times(3, ensure_async(lambda path: assert_true(not path.is_mount())), mount_dir)
     logger.debug(f"done")

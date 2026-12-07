@@ -243,6 +243,9 @@ class LocalTempFile:
     self.fs = fs
     self.closed = False
     self.autocommit = autocommit
+    # whether the local file differs from what's in the store, truncating opens must
+    #  be stored even if nothing gets written
+    self.dirty = 'w' in mode
 
   def __reduce__(self):
     # always open in rb+ to allow continuing writing at a location
@@ -257,11 +260,34 @@ class LocalTempFile:
   def __exit__(self, exc_type, exc_val, exc_tb):
     self.close()
 
+  def write(self, data):
+    self.dirty = True
+    return self.fh.write(data)
+
+  def writelines(self, lines):
+    self.dirty = True
+    return self.fh.writelines(lines)
+
+  def truncate(self, size=None):
+    self.dirty = True
+    return self.fh.truncate(size)
+
+  def sync(self):
+    ''' Upload the file's current contents to the store, keeping it open
+    '''
+    if self.closed or not self.dirty: return
+    self.fh.flush()
+    self.fs.fs.put(self.fn, self.path)
+    self.dirty = False
+
   def close(self):
+    if self.closed: return
     self.fh.close()
     self.closed = True
-    if self.autocommit:
+    if self.autocommit and self.dirty:
       self.commit()
+    else:
+      self.cleanup()
 
   def discard(self):
     self.fh.close()
