@@ -161,6 +161,51 @@ poll_interval: seconds between job status checks (default: 5)</p>
 <section id="appyter-execspec-implementations-test-kube-module">
 <h2>appyter.execspec.implementations.test_kube module<a class="headerlink" href="#appyter-execspec-implementations-test-kube-module" title="Link to this heading">¶</a></h2>
 </section>
+<section id="module-appyter.execspec.implementations.test_wes">
+<span id="appyter-execspec-implementations-test-wes-module"></span><h2>appyter.execspec.implementations.test_wes module<a class="headerlink" href="#module-appyter.execspec.implementations.test_wes" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_cavatica_draft_task_explained">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_cavatica_draft_task_explained</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_cavatica_draft_task_explained"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_cavatica_draft_task_explained" title="Link to this definition">¶</a></dt>
+<dd><p>Insufficient funds leaves the task a draft, reported by WES as UNKNOWN (#126)</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_cavatica_task_errors_reported">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_cavatica_task_errors_reported</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_cavatica_task_errors_reported"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_cavatica_task_errors_reported" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_cavatica_task_lookup_failure_falls_back">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_cavatica_task_lookup_failure_falls_back</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_cavatica_task_lookup_failure_falls_back"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_cavatica_task_lookup_failure_falls_back" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_wes_complete_finalizes">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_wes_complete_finalizes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_wes_complete_finalizes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_wes_complete_finalizes" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_wes_describe_failure_errors_are_not_fatal">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_wes_describe_failure_errors_are_not_fatal</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_wes_describe_failure_errors_are_not_fatal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_wes_describe_failure_errors_are_not_fatal" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_wes_failed_states_do_not_finalize">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_wes_failed_states_do_not_finalize</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_wes_failed_states_do_not_finalize"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_wes_failed_states_do_not_finalize" title="Link to this definition">¶</a></dt>
+<dd><p>A task which didn’t complete has nothing to finalize: the error is the last thing reported (#126)</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_wes_finalize_error_reported">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_wes_finalize_error_reported</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_wes_finalize_error_reported"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_wes_finalize_error_reported" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="appyter.execspec.implementations.test_wes.test_wes_paused_keeps_waiting">
+<span class="sig-prename descclassname"><span class="pre">appyter.execspec.implementations.test_wes.</span></span><span class="sig-name descname"><span class="pre">test_wes_paused_keeps_waiting</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/appyter/execspec/implementations/test_wes.html#test_wes_paused_keeps_waiting"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#appyter.execspec.implementations.test_wes.test_wes_paused_keeps_waiting" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</section>
 <section id="module-appyter.execspec.implementations.wes">
 <span id="appyter-execspec-implementations-wes-module"></span><h2>appyter.execspec.implementations.wes module<a class="headerlink" href="#module-appyter.execspec.implementations.wes" title="Link to this heading">¶</a></h2>
 <dl class="py class">
@@ -236,6 +281,17 @@ poll_interval: seconds between job status checks (default: 5)</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#appyter-execspec-implementations-test-kube-module">appyter.execspec.implementations.test_kube module</a></li>
+<li><a class="reference internal" href="#module-appyter.execspec.implementations.test_wes">appyter.execspec.implementations.test_wes module</a><ul>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_cavatica_draft_task_explained"><code class="docutils literal notranslate"><span class="pre">test_cavatica_draft_task_explained()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_cavatica_task_errors_reported"><code class="docutils literal notranslate"><span class="pre">test_cavatica_task_errors_reported()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_cavatica_task_lookup_failure_falls_back"><code class="docutils literal notranslate"><span class="pre">test_cavatica_task_lookup_failure_falls_back()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_wes_complete_finalizes"><code class="docutils literal notranslate"><span class="pre">test_wes_complete_finalizes()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_wes_describe_failure_errors_are_not_fatal"><code class="docutils literal notranslate"><span class="pre">test_wes_describe_failure_errors_are_not_fatal()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_wes_failed_states_do_not_finalize"><code class="docutils literal notranslate"><span class="pre">test_wes_failed_states_do_not_finalize()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_wes_finalize_error_reported"><code class="docutils literal notranslate"><span class="pre">test_wes_finalize_error_reported()</span></code></a></li>
+<li><a class="reference internal" href="#appyter.execspec.implementations.test_wes.test_wes_paused_keeps_waiting"><code class="docutils literal notranslate"><span class="pre">test_wes_paused_keeps_waiting()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#module-appyter.execspec.implementations.wes">appyter.execspec.implementations.wes module</a><ul>
 <li><a class="reference internal" href="#appyter.execspec.implementations.wes.WESExecutor"><code class="docutils literal notranslate"><span class="pre">WESExecutor</span></code></a><ul>
 <li><a class="reference internal" href="#appyter.execspec.implementations.wes.WESExecutor.protocol"><code class="docutils literal notranslate"><span class="pre">WESExecutor.protocol</span></code></a></li>

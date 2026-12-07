@@ -60,6 +60,14 @@ appyter.execspec.implementations.test\_kube module
    :undoc-members:
    :show-inheritance:
 
+appyter.execspec.implementations.test\_wes module
+-------------------------------------------------
+
+.. automodule:: appyter.execspec.implementations.test_wes
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 appyter.execspec.implementations.wes module
 -------------------------------------------
 
