@@ -7,8 +7,16 @@ def url_for(directory, public=False, **kwargs):
     # appyter debugging static serve mode in flask
     try:
       from flask import url_for as _url_for
-      modified_directory = '.'.join(('__main__', directory)) if directory == 'static' else directory
-      url = _url_for(modified_directory, **kwargs).rstrip('/')
+      if directory == 'static':
+        modified_directory = '__main__.static'
+        # the static route is `/static/<path:filename>`, but `path=` is accepted as an alias (as it is outside of debug mode)
+        flask_kwargs = dict(kwargs)
+        if 'filename' not in flask_kwargs and 'path' in flask_kwargs:
+          flask_kwargs['filename'] = flask_kwargs.pop('path')
+      else:
+        modified_directory = directory
+        flask_kwargs = kwargs
+      url = _url_for(modified_directory, **flask_kwargs).rstrip('/')
     except RuntimeError:
       pass
   #
