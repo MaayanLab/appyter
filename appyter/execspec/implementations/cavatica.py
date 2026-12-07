@@ -107,6 +107,31 @@ class CavaticaExecutor(WESExecutor):
     wes_job['workflow_params']['inputs']['w'] = f"tmp-appyter-output-{job['session']}"
     return wes_job
 
+  async def _describe_failure(self, run_id, state):
+    ''' WES only reports e.g. UNKNOWN for a task CAVATICA could not start (such as when the billing group
+    has insufficient funds), CAVATICA's own task API tells us more.
+    '''
+    async with self.session.get(
+      join_slash(self.executor_options['api_endpoint'], 'v2', 'tasks', run_id)
+    ) as req:
+      if req.status != 200:
+        logger.warning(f"Could not get CAVATICA task {run_id=}: {req.status}")
+        return None
+      task = await req.json()
+    details = []
+    if task.get('status') == 'DRAFT':
+      details.append("CAVATICA did not start the task, it remains a draft. This is commonly caused by insufficient funds in the billing group of the CAVATICA project.")
+    elif task.get('status'):
+      details.append(f"CAVATICA task status: {task['status']}.")
+    message = (task.get('execution_status') or {}).get('message')
+    if message and message != task.get('status'):
+      details.append(f"CAVATICA reports: {message}")
+    for error in task.get('errors') or []:
+      if error.get('message'):
+        details.append(f"CAVATICA reports: {error['message']}")
+    details.append(f"See the task in CAVATICA for more information: https://cavatica.sbgenomics.com/u/{self.executor_options['project']}/tasks/{run_id}/")
+    return ' '.join(details)
+
   async def _finalize(self, job, wes_job):
     await super()._finalize(job, wes_job)
     # move appyter output to the correct subdirectory

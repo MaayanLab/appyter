@@ -108,6 +108,19 @@ class WESExecutor(AbstractExecutor):
   async def _finalize(self, job, wes_job):
     pass
 
+  async def _describe_failure(self, run_id, state):
+    ''' Explain why run_id ended up in the (failed) state, if the executor can tell, for the user
+    '''
+    return None
+
+  async def _failure(self, run_id, state, message):
+    try:
+      details = await self._describe_failure(run_id, state)
+    except:
+      logger.warning(f"Could not describe the failure of {run_id=}: {traceback.format_exc()}")
+      details = None
+    return dict(type='error', data=f"{message} {details}" if details else message)
+
   async def _run(self, **job):
     yield dict(type='status', data=f"Preparing WES parameters...")
     wes_job = await async_try_n_times(3, self._prepare, job)
@@ -123,21 +136,27 @@ class WESExecutor(AbstractExecutor):
         yield dict(type='status', data=f"Computational resources are being initialized..")
       elif state == 'RUNNING':
         yield dict(type='status', data=f"Task is now running..")
-      elif state == 'CANCELING':
-        yield dict(type='error', data=f"Task is being cancelled!")
-        break
-      elif state == 'CANCELED':
-        yield dict(type='error', data=f"Task was cancelled!")
-        break
-      elif state == 'EXECUTOR_ERROR':
-        yield dict(type='error', data=f"Task had an error and did not complete successfully!")
-        break
+      elif state == 'PAUSED':
+        yield dict(type='status', data=f"Task is paused..")
       elif state == 'COMPLETE':
         break
       else:
-        yield dict(type='error', data=f"An unknown state reported by WES")
-        logger.warning(f"Unhandled state received: {state}")
-        break
+        # the task did not complete, so there is nothing to finalize
+        if state == 'CANCELING':
+          yield await self._failure(run_id, state, "Task is being cancelled!")
+        elif state == 'CANCELED':
+          yield await self._failure(run_id, state, "Task was cancelled!")
+        elif state == 'EXECUTOR_ERROR':
+          yield await self._failure(run_id, state, "Task had an error and did not complete successfully!")
+        elif state == 'SYSTEM_ERROR':
+          yield await self._failure(run_id, state, "The execution system had an error, the task did not complete successfully!")
+        elif state == 'PREEMPTED':
+          yield await self._failure(run_id, state, "Task was preempted by the execution system and did not complete!")
+        else:
+          # e.g. UNKNOWN (CAVATICA reports a task it could not start, such as for lack of funds, as UNKNOWN)
+          logger.warning(f"Unhandled state received for {run_id=}: {state}")
+          yield await self._failure(run_id, state, f"The task did not start or complete (state reported by WES: {state}).")
+        return
     #
     try:
       await self._finalize(job, wes_job)
